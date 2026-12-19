@@ -50,6 +50,9 @@ test('semester, classification, upload retry and archive work together', async (
     const morning = await request(`/api/semesters/${sem.data.id}/current-class?at=${encodeURIComponent(at)}`);
     const afternoon = await request(`/api/semesters/${sem.data.id}/current-class?at=${encodeURIComponent('2026-09-14T15:30:00+09:00')}`);
     assert.equal(morning.data.sessionPhotoCount, 1); assert.equal(afternoon.data.sessionPhotoCount, 1);
+    const simultaneous = await Promise.all([fetch(`${base}/api/photos`, { method:'POST', body:form('parallel') }), fetch(`${base}/api/photos`, { method:'POST', body:form('parallel') })]);
+    assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 201]);
+    const duplicateResults = await Promise.all(simultaneous.map(r => r.json())); assert.equal(duplicateResults[0].id, duplicateResults[1].id);
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, { recursive:true, force:true }); }
 });
 
@@ -69,8 +72,15 @@ test('configured analysis and weekly summary persist and become stale after an e
     let photo;
     for (let i = 0; i < 50; i++) { res = await fetch(`${base}/api/photos/${p.id}`); photo = await res.json(); if (photo.analysisStatus === 'completed') break; await new Promise(resolve => setTimeout(resolve, 10)); }
     assert.equal(photo.analysisStatus, 'completed'); assert.equal(photo.rawText, '자동 추출 텍스트');
-    res = await fetch(`${base}/api/courses/${c.id}/weeks/3/summary`, { method:'POST' }); assert.equal(res.status, 200); assert.equal((await res.json()).text, '주차 통합 요약');
+    const summaries = await Promise.all([fetch(`${base}/api/courses/${c.id}/weeks/3/summary`, { method:'POST' }), fetch(`${base}/api/courses/${c.id}/weeks/3/summary`, { method:'POST' })]);
+    assert.deepEqual(summaries.map(r => r.status), [200, 200]);
+    assert.deepEqual(await Promise.all(summaries.map(r => r.json())).then(items => items.map(x => x.text)), ['주차 통합 요약 1', '주차 통합 요약 1']);
     res = await fetch(`${base}/api/photos/${p.id}/analysis`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({rawText:'수정된 텍스트'}) }); assert.equal(res.status, 200);
     res = await fetch(`${base}/api/courses/${c.id}/weeks/3`); assert.equal((await res.json()).summary.status, 'stale');
+    const generating = fetch(`${base}/api/courses/${c.id}/weeks/3/summary`, { method:'POST' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    res = await fetch(`${base}/api/photos/${p.id}/analysis`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({rawText:'요약 중 변경'}) }); assert.equal(res.status, 200);
+    res = await generating; assert.equal(res.status, 409); assert.equal((await res.json()).error.code, 'SUMMARY_STALE');
+    res = await fetch(`${base}/api/courses/${c.id}/weeks/3`); const stale = await res.json(); assert.equal(stale.summary.status, 'stale'); assert.equal(stale.summary.text, '주차 통합 요약 1');
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, {recursive:true,force:true}); }
 });
