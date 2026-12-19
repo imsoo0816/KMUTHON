@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, PhotoTile, Row, Segments, Sheet } from '../components/ui';
 import { get, imageUrl, patch, post, remove } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { dateInZone, photoTime, shortDate } from '../lib/dates';
-import { copyText, downloadText, formatExport, type ExportOptions } from '../lib/export';
+import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness, formatExport, missingNotice, type ExportOptions } from '../lib/export';
+import { hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
 import { weekdays, type ArchiveCourse, type CourseDetail, type ExportMethod, type MaterialType, type Photo, type Purpose, type Week, type WeekDetail } from '../lib/types';
 
@@ -61,17 +62,14 @@ function PhotoStrip({ detail, onPhoto, all }: { detail: WeekDetail; onPhoto: (p:
 }
 export function WeekPage({ courseId, week }: { courseId: string; week: number }) {
   const { go, back } = useApp();
-  const detail = useResource(() => get<WeekDetail>(`/courses/${courseId}/weeks/${week}`), [courseId, week]);
+  // Poll while OCR runs so results appear without leaving the page (spec §7.4).
+  const detail = useResource(() => get<WeekDetail>(`/courses/${courseId}/weeks/${week}`), [courseId, week], { pollWhile: hasRunningAnalysis });
   const [tab, setTab] = useState<MaterialType>('full_text');
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const action = useAction();
   const d = detail.data;
   const openPhoto = (p: Photo) => go({ page: 'photo', photoId: p.id, courseId, week });
-  useEffect(() => {
-    if (!d?.photos.some(p => p.analysisStatus === 'processing')) return;
-    const timer = setTimeout(detail.refresh, 5000); return () => clearTimeout(timer);
-  }, [d, detail.refresh]);
   return <div className="page-stack">
     <Heading title={`${week}주차 수업 기록`} back={back} subtitle={d && `${d.courseName} · ${shortDate(d.weekStartDate)}–${shortDate(d.weekEndDate)} · 사진 ${d.photoCount}장`} />
     <ErrorNotice message={detail.error || action.error} />
@@ -90,7 +88,11 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
       </> : <>
         {d.summary.status === 'stale' && <Notice>새 자료가 추가됐어요. 요약을 갱신해 주세요.</Notice>}
         {d.summary.text ? <article className="text-block prewrap">{d.summary.text}</article> : <Empty>아직 생성된 통합 요약이 없어요.</Empty>}
-        <Button variant="secondary" disabled={action.busy || !d.photos.length} onClick={() => void action.run(async () => { await post(`/courses/${courseId}/weeks/${week}/summary`); detail.refresh(); })}>{action.busy ? '요약 생성 중…' : d.summary.text ? '통합 요약 갱신' : '통합 요약 생성'}</Button>
+        {summaryAvailability(d).reason && <Notice>{summaryAvailability(d).reason}</Notice>}
+        <Button variant="secondary" disabled={action.busy || !summaryAvailability(d).canGenerate || (d.summary.status === 'completed' && !!d.summary.text)} onClick={() => void action.run(async () => {
+          try { await post(`/courses/${courseId}/weeks/${week}/summary`); }
+          finally { detail.refresh(); } // SUMMARY_STALE/NOT_READY also mean the page data is out of date
+        })}>{action.busy ? '요약 생성 중…' : d.summary.status === 'completed' && d.summary.text ? '최신 요약이에요' : d.summary.text ? '통합 요약 갱신' : '통합 요약 생성'}</Button>
       </>}
       <div className="sticky-action"><Button disabled={!d.photos.length} onClick={() => setExportOpen(true)}>학습 자료 내보내기</Button></div>
       {exportOpen && <ExportSheet detail={d} initial={tab} close={() => setExportOpen(false)} />}
@@ -106,13 +108,13 @@ export function PhotosPage({ courseId, week }: { courseId: string; week: number 
   return <div className="page-stack"><Heading title={`${week}주차 원본 사진`} back={back} subtitle={d.data && `${d.data.courseName} · 사진 ${d.data.photoCount}장`} />
     <ErrorNotice message={d.error} />
     {d.data?.photos.length === 0 && <Empty>저장된 사진이 없어요.</Empty>}
-    <div className="photo-grid">{d.data?.photos.map((p, i) => <div key={p.id}><PhotoTile src={imageUrl(p.imageUrl)} label={photoLabel(i)} onClick={() => go({ page: 'photo', photoId: p.id, courseId, week })} /><small>{photoTime(p.capturedAt)} · {p.analysisStatus === 'completed' ? '분석 완료' : '분석 대기'}</small></div>)}</div>
+    <div className="photo-grid">{d.data?.photos.map((p, i) => <div key={p.id}><PhotoTile src={imageUrl(p.imageUrl)} label={photoLabel(i)} onClick={() => go({ page: 'photo', photoId: p.id, courseId, week })} /><small>{photoTime(p.capturedAt)} · {{ completed: '분석 완료', processing: '분석 중', failed: '분석 실패', pending: '분석 대기' }[p.analysisStatus]}</small></div>)}</div>
     <Button variant="secondary" onClick={back}>학습 자료로 돌아가기</Button>
   </div>;
 }
 export function PhotoPage({ photoId, courseId, week }: { photoId: string; courseId?: string; week?: number }) {
   const { back, go, notify } = useApp(); const action = useAction();
-  const p = useResource(() => get<Photo>('/photos/' + photoId), [photoId]);
+  const p = useResource(() => get<Photo>('/photos/' + photoId), [photoId], { pollWhile: photo => photo.analysisStatus === 'processing' });
   const d = useResource(() => courseId && week ? get<WeekDetail>(`/courses/${courseId}/weeks/${week}`) : Promise.resolve(null), [courseId, week]);
   const [text, setText] = useState(''); const [mode, setMode] = useState<'edit' | 'move' | null>(null);
   const [target, setTarget] = useState(''); const [targetWeek, setTargetWeek] = useState(1);
@@ -132,7 +134,8 @@ export function PhotoPage({ photoId, courseId, week }: { photoId: string; course
     {p.data && <>
       <img className="detail-image" src={imageUrl(p.data.imageUrl)} alt="원본 판서 사진" />
       {index >= 0 && <div className="split"><Button variant="secondary" disabled={index === 0} onClick={() => navigate(-1)}>‹ 이전</Button><small>{index + 1} / {d.data?.photos.length}</small><Button variant="secondary" disabled={index === (d.data?.photos.length || 0) - 1} onClick={() => navigate(1)}>다음 ›</Button></div>}
-      <h3>추출 텍스트</h3><p className="prewrap">{p.data.rawText || '아직 분석된 텍스트가 없어요.'}</p>
+      <h3>추출 텍스트</h3><p className="prewrap">{p.data.rawText || (p.data.analysisStatus === 'processing' ? '분석 중이에요.' : p.data.analysisStatus === 'failed' ? '분석에 실패했어요.' : '아직 분석된 텍스트가 없어요.')}</p>
+      {(p.data.analysisStatus === 'failed' || p.data.analysisStatus === 'pending') && <Button variant="ghost" disabled={action.busy} onClick={() => void action.run(async () => { await post('/photos/' + photoId + '/analysis/retry'); p.refresh(); })}>분석 재시도</Button>}
       <Button variant="secondary" onClick={() => { setText(p.data?.rawText || ''); setMode('edit'); }}>텍스트 수정</Button>
       <Button variant="secondary" onClick={() => go({ page: 'week', courseId: p.data?.courseId, week: p.data?.weekNumber })}>해당 주차 기록 보기</Button>
       <Button variant="secondary" onClick={() => { setTarget(p.data!.courseId); setTargetWeek(p.data!.weekNumber); setMode('move'); }}>과목·주차 변경</Button>
@@ -151,8 +154,10 @@ function ExportSheet({ detail, initial, close }: { detail: WeekDetail; initial: 
   const [options, setOptions] = useState<ExportOptions>({ material: initial, method: settings.defaultExportMethod, metadata: true, purpose: 'exam', custom: '' });
   const [expanded, setExpanded] = useState(false); const action = useAction();
   const content = formatExport(detail, options);
-  const ready = options.material === 'summary' ? detail.summary.status === 'completed' : detail.photos.every(p => p.analysisStatus === 'completed');
-  const filename = `${detail.courseName}_${String(detail.weekNumber).padStart(2, '0')}주차_${options.material === 'summary' ? '통합요약' : '전체텍스트'}.txt`;
+  const readiness = exportReadiness(detail, options.material);
+  const ready = readiness.ready;
+  const filename = exportFileName(detail, options.material);
+  const notice = !readiness.ready ? readiness.reason : readiness.stale ? STALE_SUMMARY : readiness.missing ? missingNotice(readiness.missing) : '';
   const methodOptions: { value: ExportMethod; label: string }[] = [{ value: 'copy', label: '텍스트 복사' }, { value: 'txt', label: 'TXT 파일' }, { value: 'ai_prompt', label: 'AI 프롬프트' }];
   const purposeOptions: { value: Purpose; label: string }[] = [{ value: 'review', label: '복습' }, { value: 'exam', label: '시험 대비' }, { value: 'quiz', label: '예상 문제' }, { value: 'custom', label: '직접 입력' }];
   return <Sheet title="학습 자료 내보내기" close={close}>
@@ -169,10 +174,14 @@ function ExportSheet({ detail, initial, close }: { detail: WeekDetail; initial: 
     </> : <label className="check"><input type="checkbox" checked={options.metadata} onChange={e => setOptions({ ...options, metadata: e.target.checked })} /> 과목명 · 주차 · 촬영 일시 포함</label>}
     <button className="text-link strong" onClick={() => setExpanded(!expanded)}>미리보기　{expanded ? '⌃ 접기' : '⌄ 펼쳐보기'}</button>
     {expanded ? <textarea className="preview" readOnly rows={9} value={content} aria-label="내보내기 미리보기" /> : <div className="preview preview-clamp">{content}</div>}
-    {!ready && <Notice>분석 또는 요약이 완료된 후 내보낼 수 있어요.</Notice>}
+    {notice && <Notice>{notice}</Notice>}
     <ErrorNotice message={action.error} />
     <Button disabled={!ready || action.busy} onClick={() => void action.run(async () => {
-      if (options.method === 'txt') downloadText(content, filename); else await copyText(content);
+      if (options.method === 'txt') downloadText(content, filename);
+      else {
+        // On failure keep the sheet open with the preview expanded so the text can be selected by hand.
+        try { await copyText(content); } catch (e) { setExpanded(true); throw e; }
+      }
       notify(options.method === 'txt' ? 'TXT 파일을 저장했어요.' : '클립보드에 복사했어요.'); close();
     })}>{options.method === 'txt' ? 'TXT 파일 다운로드' : options.method === 'ai_prompt' ? 'AI 프롬프트 복사' : '텍스트 복사'}</Button>
     {options.method === 'ai_prompt' && <small className="muted">ChatGPT · Gemini · Claude에 직접 붙여넣어 주세요.</small>}

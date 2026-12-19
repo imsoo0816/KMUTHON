@@ -13,14 +13,15 @@ export interface Photo {
   capturedAt: string | null; uploadedAt: string; source: 'camera' | 'gallery';
   analysisStatus: 'pending' | 'processing' | 'completed' | 'failed';
   rawText: string | null; imageDescription: string | null; unreadableNotes: string | null; imageUrl: string;
+  thumbnailUrl?: string; classification?: 'automatic' | 'manual'; captureSessionId?: string | null;
 }
-export interface Summary { status: 'not_generated' | 'completed' | 'stale'; text: string | null; generatedAt?: string }
+export interface Summary { status: 'not_generated' | 'completed' | 'stale'; text: string | null; generatedAt?: string; basedOnVersion?: number }
 export interface WeekDetail {
   courseId: string; courseName: string; weekNumber: number; weekStartDate: string; weekEndDate: string;
   photoCount: number; photos: Photo[]; summary: Summary; contentVersion: number;
   analysisCounts: Record<Photo['analysisStatus'], number>;
 }
 export type CurrentClass =
-  | { status: 'matched'; course: Course; weekNumber: number; sessionPhotoCount?: number; schedule: Omit<Schedule, 'id' | 'courseId'> }
-  | { status: 'needs_manual_selection'; reason: string; suggestedWeekNumber: number | null };
+  | { status: 'matched'; course: Pick<Course, 'id' | 'name'>; weekNumber: number; weekStartDate?: string; weekEndDate?: string; sessionPhotoCount?: number; schedule: Omit<Schedule, 'id' | 'courseId'> }
+  | { status: 'needs_manual_selection'; reason: 'no_matching_schedule' | 'ambiguous_schedule' | 'outside_semester' | string; suggestedWeekNumber: number | null };
 export const weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];

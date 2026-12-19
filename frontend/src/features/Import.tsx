@@ -6,9 +6,11 @@ import { dateInZone, photoTime, weekForDate } from '../lib/dates';
 import { captureDate } from '../lib/exif';
 import { useAction, useResource } from '../lib/hooks';
 import { get } from '../lib/api';
+import { createId } from '../lib/id';
+import { resultMessage, uploadEach } from '../lib/importer';
 import type { Course, Photo, Week } from '../lib/types';
 
-interface Item { id: string; file: File; url: string; capturedAt: string | null; week: number; saved: boolean }
+interface Item { id: string; file: File; url: string; capturedAt: string | null; week: number; saved: boolean; error?: string }
 export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }) {
   const { semester, back, notify, reset, go } = useApp();
   const [items, setItems] = useState<Item[]>([]); const urls = useRef<string[]>([]);
@@ -23,10 +25,10 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
     try {
       const selected = Array.from(files).filter(f => ['image/jpeg','image/png','image/webp'].includes(f.type) && f.size <= 10 * 1024 * 1024);
       const next = await Promise.all(selected.map(async file => {
-        const capturedAt = await captureDate(file);
+        const capturedAt = await captureDate(file, semester.timezone);
         const week = capturedAt ? weekForDate(semester, dateInZone(new Date(capturedAt), semester.timezone)) || 0 : 0;
         const url = URL.createObjectURL(file); urls.current.push(url);
-        return { id: crypto.randomUUID(), file, url, capturedAt, week, saved: false };
+        return { id: createId(), file, url, capturedAt, week, saved: false };
       }));
       setItems(old => [...old, ...next]);
       if (selected.length !== files.length) notify('JPEG·PNG·WebP 10MB 이하 사진만 선택돼요.');
@@ -35,16 +37,20 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
   async function save() {
     if (!semester) return;
     await action.run(async () => {
-      for (const item of items.filter(i => !i.saved)) {
-        if (!item.week) throw new Error('모든 사진의 주차를 선택해 주세요.');
+      const pending = items.filter(i => !i.saved);
+      if (pending.some(i => !i.week)) throw new Error('모든 사진의 주차를 선택해 주세요.');
+      // Every photo is tried; a failure does not stop the rest, and saved photos are not sent again.
+      const results = await uploadEach(pending, item => {
         const form = new FormData();
         form.append('file', item.file);
-        for (const [k, v] of Object.entries({ semesterId: semester.id, courseId, weekNumber: String(item.week), source: 'gallery', classification: 'manual', clientRequestId: item.id })) form.append(k, v);
+        // The week is recommended from the capture date unless the user changed it (spec §5 classification).
+        const suggested = item.capturedAt ? weekForDate(semester, dateInZone(new Date(item.capturedAt), semester.timezone)) : null;
+        for (const [k, v] of Object.entries({ semesterId: semester.id, courseId, weekNumber: String(item.week), source: 'gallery', classification: suggested === item.week ? 'automatic' : 'manual', clientRequestId: item.id })) form.append(k, v);
         if (item.capturedAt) form.append('capturedAt', item.capturedAt);
-        await upload<Photo>(form);
-        setItems(old => old.map(i => i.id === item.id ? { ...i, saved: true } : i));
-      }
-      notify('사진을 저장했어요.');
+        return upload<Photo>(form);
+      }, result => setItems(old => old.map(i => i.id === result.id ? { ...i, saved: result.ok, error: result.error } : i)));
+      notify(resultMessage(results));
+      if (results.some(r => !r.ok)) return;
       // Return to the course detail and reload its aggregates.
       reset({ page: 'archive' }); go({ page: 'course', courseId });
     });
@@ -61,9 +67,9 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
       {items.map((i, n) => <div className="import-row" key={i.id}><img className="import-thumb" src={i.url} alt={i.file.name} />
         <Field label={`사진 ${n + 1} · ${photoTime(i.capturedAt)}`}><select value={i.week} disabled={i.saved} onChange={e => setItems(old => old.map(x => x.id === i.id ? { ...x, week: Number(e.target.value) } : x))}>
           <option value={0}>주차 선택</option>{weeks.data?.map(w => <option key={w.weekNumber} value={w.weekNumber}>{w.weekNumber}주차</option>)}
-        </select></Field>{i.saved && <small>저장 완료</small>}
+        </select></Field>{i.saved && <small>저장 완료</small>}{i.error && <small className="error" role="alert">{i.error}</small>}
       </div>)}
-      <Button disabled={action.busy || !items.length || items.some(i => !i.week)} onClick={() => void save()}>{action.busy ? '저장 중…' : `${course.data?.name || '과목'}에 ${items.filter(i => !i.saved).length}장 저장`}</Button>
+      <Button disabled={action.busy || !items.length || items.some(i => !i.week)} onClick={() => void save()}>{action.busy ? '저장 중…' : items.some(i => i.error) ? `실패한 ${items.filter(i => !i.saved).length}장 다시 저장` : `${course.data?.name || '과목'}에 ${items.filter(i => !i.saved).length}장 저장`}</Button>
     </>}
   </div>;
 }
