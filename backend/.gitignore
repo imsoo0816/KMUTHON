@@ -1,3 +1,4 @@
 /data/
+/demo-data/
 node_modules/
 .env
