@@ -7,7 +7,6 @@ import sqlite3
 import sys
 import zipfile
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -23,22 +22,20 @@ def main():
     parser = argparse.ArgumentParser(description='Create an isolated synthetic demo database; never overwrites existing data.')
     parser.add_argument('--output', required=True, help='New directory to create for demo database and photos')
     parser.add_argument('--scenario', required=True, choices=('archive', 'camera'))
-    parser.add_argument('--fixture', type=Path, default=BASE / 'fixtures' / 'catchup_dummy_data.zip')
+    parser.add_argument('--fixture', type=Path, default=BASE / 'fixtures' / 'catchup_dummy_data_v2.zip')
     args = parser.parse_args()
     out = Path(args.output).expanduser().absolute()
     with zipfile.ZipFile(args.fixture) as archive:
-        data = json.loads(archive.read('seed.json'))
-        if data.get('isSynthetic') is not True or str(data.get('fixtureVersion')) != '1.0':
-            raise ValueError('Only supported synthetic fixture version 1.0 can be imported')
-        clock = datetime.fromisoformat(data['demoClock'])
+        seed_name = 'seed.json' if args.scenario == 'archive' else 'seed_camera_demo.json'
+        data = json.loads(archive.read(seed_name))
+        if data.get('isSynthetic') is not True or str(data.get('fixtureVersion')) != '2.0':
+            raise ValueError('Only supported synthetic fixture version 2.0 can be imported')
         weeks = {safe_id(w['id']): w for w in data['weekRecords']}
         photos = []
         for photo in data['photos']:
             safe_id(photo['id'])
             if photo['weekRecordId'] not in weeks:
                 raise ValueError('Photo references a missing week')
-            if args.scenario == 'camera' and (not photo.get('capturedAt') or datetime.fromisoformat(photo['capturedAt']) >= clock):
-                continue
             if not re.fullmatch(r'assets/[A-Za-z0-9_-]+\.png', photo['imageKey']):
                 raise ValueError('Invalid fixture image path')
             info = archive.getinfo(photo['imageKey'])
@@ -90,7 +87,7 @@ def main():
                     if summary['weekRecordId'] in complete_weeks:
                         week = weeks[summary['weekRecordId']]
                         db.execute('INSERT INTO weekly_summaries VALUES(?,?,?,?,?)', (week['courseId'], week['weekNumber'], summary['text'], summary['basedOnVersion'], summary['generatedAt']))
-            metadata = {'isSynthetic': True, 'scenario': args.scenario, 'demoClock': data['demoClock'], 'archiveSnapshotAt': data['archiveSnapshotAt'], 'photoCount': len(photos), 'note': 'The server does not change the system clock; the frontend must request the demo time explicitly.'}
+            metadata = {'isSynthetic': True, 'scenario': args.scenario, 'demoClock': data['demoClock'], 'archiveSnapshotAt': data['archiveSnapshotAt'], 'photoCount': len(photos), 'note': 'The server uses the real clock; demoClock can be supplied explicitly for a fixed test.'}
             (out / 'demo-metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
             print(json.dumps({'output': str(out), **metadata}, ensure_ascii=False))
         finally:
