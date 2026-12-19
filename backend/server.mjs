@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS weekly_summaries (courseId TEXT NOT NULL REFERENCES c
 db.exec("UPDATE photos SET analysisStatus='failed' WHERE analysisStatus='processing'");
 const ai = createAiClient({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
 const analysisJobs = new Map();
+const summaryJobs = new Map();
 const q = (sql, ...args) => db.prepare(sql).all(...args);
 const one = (sql, ...args) => db.prepare(sql).get(...args);
 const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -127,7 +128,7 @@ async function handle(req, res) {
     const c = course(courseId); if (c.semesterId !== s.id) throw bad('학기와 과목이 일치하지 않습니다.'); weekBounds(s, weekNumber);
     const image = Buffer.from(await file.arrayBuffer()); const mime = imageMime(image); if (!mime || image.length > 10 * 1024 * 1024) throw problem(400, 'UNSUPPORTED_IMAGE', '10MB 이하의 JPEG, PNG, WebP 이미지를 선택해 주세요.');
     const id = randomUUID(); await writeFile(join(root, 'photos', id), image, { flag: 'wx' });
-    try { db.exec('BEGIN'); run('INSERT INTO photos(id,semesterId,courseId,weekNumber,capturedAt,uploadedAt,source,classification,clientRequestId,captureSessionId,mime) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, s.id, c.id, weekNumber, capturedAt, new Date().toISOString(), source, classification, requestId, get('captureSessionId'), mime); bumpVersion(c.id, weekNumber); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); await unlink(join(root, 'photos', id)); throw e; }
+    try { db.exec('BEGIN'); run('INSERT INTO photos(id,semesterId,courseId,weekNumber,capturedAt,uploadedAt,source,classification,clientRequestId,captureSessionId,mime) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, s.id, c.id, weekNumber, capturedAt, new Date().toISOString(), source, classification, requestId, get('captureSessionId'), mime); bumpVersion(c.id, weekNumber); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); await unlink(join(root, 'photos', id)); const existing = one('SELECT * FROM photos WHERE clientRequestId=?', requestId); if (existing) return respond(res, 200, uploadView(existing)); throw e; }
     startAnalysis(id); return respond(res, 201, uploadView(photo(id)));
   }
   if ((m = path.match(/^\/api\/photos\/([^/]+)\/image$/)) && method === 'GET') { const p = photo(m[1]); const image = await readFile(join(root, 'photos', p.id)); res.writeHead(200, { 'Content-Type': p.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); return res.end(image); }
@@ -138,7 +139,25 @@ async function handle(req, res) {
   if ((m = path.match(/^\/api\/photos\/([^/]+)$/)) && method === 'GET') return respond(res, 200, photoView(photo(m[1])));
   if ((m = path.match(/^\/api\/semesters\/([^/]+)\/archive$/)) && method === 'GET') { semester(m[1]); return respond(res, 200, q('SELECT c.id, c.name, COUNT(p.id) AS photoCount, COUNT(DISTINCT p.weekNumber) AS recordedWeekCount FROM courses c LEFT JOIN photos p ON p.courseId=c.id WHERE c.semesterId=? GROUP BY c.id ORDER BY c.name', m[1])); }
   if ((m = path.match(/^\/api\/semesters\/([^/]+)\/photos$/)) && method === 'GET') { semester(m[1]); const courseId = url.searchParams.get('courseId'); const rows = courseId ? q('SELECT * FROM photos WHERE semesterId=? AND courseId=? ORDER BY capturedAt DESC, uploadedAt DESC', m[1], courseId) : q('SELECT * FROM photos WHERE semesterId=? ORDER BY capturedAt DESC, uploadedAt DESC', m[1]); return respond(res, 200, rows.map(photoView)); }
-  if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks\/(\d+)\/summary$/)) && method === 'POST') { const c = course(m[1]); const w = Number(m[2]); weekBounds(semester(c.semesterId), w); if (!ai) throw problem(503, 'SUMMARY_UNAVAILABLE', 'AI 요약 서비스가 아직 설정되지 않았습니다.'); const photos = q('SELECT * FROM photos WHERE courseId=? AND weekNumber=? ORDER BY capturedAt IS NULL,capturedAt,uploadedAt,id', c.id, w); if (!photos.length || photos.some(p => p.analysisStatus !== 'completed')) throw problem(409, 'SUMMARY_NOT_READY', '모든 사진의 분석을 완료한 후 요약할 수 있습니다.'); const before = version(c.id, w); const text = photos.map((p, i) => `[사진 ${i + 1} | ${p.capturedAt || '촬영 일시 미확인'}]\n${photoView(p).rawText || ''}`).join('\n\n'); let result; try { result = await ai.summarize(text); } catch(e) { console.error('Summary failed:', e.message); throw problem(502, 'SUMMARY_FAILED', '요약 생성에 실패했습니다.'); } if (version(c.id, w) !== before) throw problem(409, 'SUMMARY_STALE', '자료가 변경되어 요약을 다시 생성해야 합니다.'); run('INSERT INTO weekly_summaries VALUES(?,?,?,?,?) ON CONFLICT(courseId,weekNumber) DO UPDATE SET text=excluded.text,basedOnVersion=excluded.basedOnVersion,generatedAt=excluded.generatedAt', c.id, w, result, before, new Date().toISOString()); return respond(res, 200, summaryFor(c.id, w)); }
+  if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks\/(\d+)\/summary$/)) && method === 'POST') {
+    const c = course(m[1]); const w = Number(m[2]); weekBounds(semester(c.semesterId), w);
+    if (!ai) throw problem(503, 'SUMMARY_UNAVAILABLE', 'AI 요약 서비스가 아직 설정되지 않았습니다.');
+    const photos = q('SELECT * FROM photos WHERE courseId=? AND weekNumber=? ORDER BY capturedAt IS NULL,capturedAt,uploadedAt,id', c.id, w);
+    if (!photos.length || photos.some(p => p.analysisStatus !== 'completed')) throw problem(409, 'SUMMARY_NOT_READY', '모든 사진의 분석을 완료한 후 요약할 수 있습니다.');
+    const before = version(c.id, w); const key = `${c.id}:${w}`;
+    const active = summaryJobs.get(key);
+    if (active && active.version !== before) throw problem(409, 'SUMMARY_IN_PROGRESS', '이전 자료의 요약이 끝나면 다시 시도해 주세요.');
+    if (active) return respond(res, 200, await active.promise);
+    const text = photos.map((p, i) => { const a = photoView(p); return [`[사진 ${i + 1} | ${p.capturedAt || '촬영 일시 미확인'}]`, a.rawText || '', a.imageDescription ? `[이미지 설명] ${a.imageDescription}` : '', a.unreadableNotes ? `[판독 어려움] ${a.unreadableNotes}` : ''].filter(Boolean).join('\n'); }).join('\n\n');
+    const promise = (async () => {
+      let result; try { result = await ai.summarize(text); } catch(e) { console.error('Summary failed:', e.message); throw problem(502, 'SUMMARY_FAILED', '요약 생성에 실패했습니다.'); }
+      if (version(c.id, w) !== before) throw problem(409, 'SUMMARY_STALE', '자료가 변경되어 요약을 다시 생성해야 합니다.');
+      run('INSERT INTO weekly_summaries VALUES(?,?,?,?,?) ON CONFLICT(courseId,weekNumber) DO UPDATE SET text=excluded.text,basedOnVersion=excluded.basedOnVersion,generatedAt=excluded.generatedAt', c.id, w, result, before, new Date().toISOString());
+      return summaryFor(c.id, w);
+    })();
+    summaryJobs.set(key, { version: before, promise });
+    try { return respond(res, 200, await promise); } finally { summaryJobs.delete(key); }
+  }
   if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks(?:\/(\d+))?$/)) && method === 'GET') { const c = course(m[1]); const s = semester(c.semesterId); const rows = q('SELECT * FROM photos WHERE courseId=? ORDER BY capturedAt IS NULL, capturedAt, uploadedAt, id', c.id); if (m[2]) { const w = weekBounds(s, Number(m[2])); const photos = rows.filter(p => p.weekNumber === w.weekNumber).map(photoView); const analysisCounts = { completed: 0, pending: 0, processing: 0, failed: 0 }; for (const p of photos) analysisCounts[p.analysisStatus]++; return respond(res, 200, { courseId: c.id, courseName: c.name, ...w, photoCount: photos.length, contentVersion: version(c.id, w.weekNumber), analysisCounts, photos, summary: summaryFor(c.id, w.weekNumber) }); } const last = weekForDate(s, s.endDate).weekNumber; return respond(res, 200, Array.from({ length: last }, (_, i) => { const w = weekBounds(s, i + 1); return { ...w, photoCount: rows.filter(p => p.weekNumber === i + 1).length, summaryStatus: summaryFor(c.id, i + 1).status }; })); }
   throw missing();
 }
