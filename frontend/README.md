@@ -1,3 +1,47 @@
-# Frontend
+# 수업 기록 아카이브 프론트엔드
 
-React + TypeScript 웹 프론트엔드 작업 폴더입니다.
+React, TypeScript, Vite 기반 모바일 우선 웹 앱입니다. 화면과 동작은 저장소의 `campus_archive_dev_spec.md` 및 FINAL 와이어프레임을 기준으로 구성했습니다.
+
+## 실행
+
+Node.js 24 이상을 사용합니다. 저장소 루트에서 백엔드를 먼저 실행합니다.
+
+```sh
+cd backend
+npm start
+```
+
+별도 터미널에서 프론트를 실행합니다.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+브라우저에서 Vite가 출력한 주소를 엽니다. 개발 서버는 `/api`를 로컬 백엔드 3000번 포트로 프록시합니다. 별도 API 주소는 `VITE_API_BASE_URL`로 지정하고 백엔드 CORS를 설정합니다.
+
+## 검증
+
+```sh
+npm run lint
+npm test
+npm run build
+```
+
+## 구성
+
+- `src/components/ui.tsx` 공통 입력, 버튼, 탭, 시트
+- `src/features/Setup.tsx` 온보딩 및 설정
+- `src/features/Camera.tsx` 카메라, 수업 선택, 자동 저장
+- `src/features/Archive.tsx` 아카이브, 주차·사진 상세, 내보내기
+- `src/features/Import.tsx` 기존 사진 선택 및 분류
+- `src/lib/` API 계약, 날짜, EXIF, 내보내기 문자열
+
+## 협업 및 시연 유의 사항
+
+화면은 `features/`에서 공통 UI를 조합합니다. API 호출과 요청·응답 타입은 `lib/api.ts`, `lib/types.ts`에 모았습니다. 계약을 변경할 때 백엔드와 함께 확인해 주세요. 작업 이슈는 GitHub #1–#8입니다.
+
+백엔드는 단일 로컬 시연 계정입니다. 로그인 화면의 입력 정보는 저장하거나 인증하지 않습니다. 실제 사용자 인증과 공개 배포는 별도 작업이 필요합니다. 카메라 접근은 localhost 또는 HTTPS와 브라우저 권한이 필요합니다. 기기 카메라 촬영 대체 입력을 제공합니다.
+
+OCR 및 요약은 백엔드의 AI 환경 설정에 따라 작동합니다. 설정하지 않으면 사진은 저장되며 분석은 대기 상태로 남습니다. 사진의 텍스트는 상세 화면에서 직접 입력할 수 있습니다. 외부 AI 처리와 촬영에는 필요한 동의를 확인해 주세요.
