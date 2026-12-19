@@ -35,12 +35,18 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   position: relative;
   overflow: hidden;
 }
-.status-bar {
-  height: 62px; flex: 0 0 62px; padding: 6px 32px 0 46px; /* Figma iPhone 17 Pro status bar height */
-  position: relative; display: flex; align-items: center;
-  color: var(--muted); font-size: 11px; font-weight: 700;
-}
-.status-dots { position: absolute; left: 37%; letter-spacing: 2px; font-size: 8px; }
+/* iPhone 17 Pro status bar — Figma "Status Bar - iPhone" (402 × 62). */
+.status-bar { position: relative; flex: 0 0 62px; height: 62px; color: #000; }
+.app-frame--camera .status-bar { color: #fff; }
+.status-time { position: absolute; left: 10px; top: 21.5px; width: 128.5px; font-family: "SF Pro", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Pretendard Variable", sans-serif; font-size: 17.67px; font-weight: 590; line-height: 22px; text-align: center; }
+.status-island { position: absolute; left: 138.5px; top: 14.08px; width: 125px; height: 37px; border-radius: 100px; background: #000; }
+.status-levels { position: absolute; left: 263.5px; top: 25px; width: 138.5px; height: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; padding-right: 10px; }
+.status-cell { display: flex; align-items: flex-end; gap: 2.333px; padding-top: 1.333px; }
+.status-cell i { width: 3.333px; border-radius: 4px; background: currentColor; }
+.status-cell i:nth-child(1) { height: 6.333px; } .status-cell i:nth-child(2) { height: 8.67px; } .status-cell i:nth-child(3) { height: 11px; } .status-cell i:nth-child(4) { height: 13.667px; }
+.status-icon { flex-shrink: 0; background: currentColor; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.status-wifi { width: 19.333px; height: 14.333px; }
+.status-battery { width: 29.333px; height: 13.667px; }
 .screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; }
 .page-stack { display: flex; flex-direction: column; gap: 14px; }
 .fill { min-height: 100%; }
