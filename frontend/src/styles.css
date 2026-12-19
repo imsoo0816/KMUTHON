@@ -403,8 +403,9 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 /* Export sheet — Figma "내보내기 화면". Reuses the camera course sheet shell; the button stays at the bottom. */
 /* Figma: the sheet starts 158px below the top of the frame; content that does not fit scrolls inside it. */
 .export-sheet { height: calc(100% - 158px); max-height: none; background: #f7f7f7; }
-.export-sheet-handle { margin: 17px 0 0; }
-.export-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 23px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
+/* Same 17px gap below the handle as above it; scrolled content disappears there instead of touching the handle. */
+.export-sheet-handle { margin: 17px 0; }
+.export-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 6px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
 .export-sheet-body > * { flex-shrink: 0; }
 .export-sheet-body h2, .export-sheet-body h3, .export-sheet-body p { margin: 0; }
 .export-sheet-body h2 { margin-left: 4px; color: #000; font-size: 22px; font-weight: 700; }
