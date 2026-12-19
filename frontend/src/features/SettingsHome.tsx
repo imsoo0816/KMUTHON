@@ -1,5 +1,5 @@
 import { useApp, type Page } from '../lib/app-context';
-import avatarIcon from '../assets/settings/avatar.svg';
+import avatarIcon from '../assets/settings/avatar-paw.svg';
 import chevronIcon from '../assets/settings/chevron.svg';
 import timetableIcon from '../assets/settings/timetable.svg';
 import coursesIcon from '../assets/settings/courses.svg';
@@ -20,12 +20,12 @@ function Chevron({ className = '' }: { className?: string }) {
 
 /** Settings main — Figma "설정 메인 화면": profile card, then one card per settings area. */
 export function SettingsHome() {
-  const { go, logout, semester } = useApp();
+  const { go, logout, settings } = useApp();
   return <div className="archive-page settings-home">
     <header className="archive-heading"><h1>설정</h1></header>
     <button type="button" className="settings-profile" aria-label="계정 — 로그아웃" onClick={() => { if (confirm('로그아웃할까요?')) logout(); }}>
       <img src={avatarIcon} alt="" width={65} height={65} />
-      <span><strong>내 계정</strong><small>{semester?.name || '로컬 시연 계정'}</small></span>
+      <span><strong>{settings.name || '내 계정'}</strong><small>국민대학교</small></span>
       <Chevron />
     </button>
     <nav className="settings-menu" aria-label="설정 메뉴">
