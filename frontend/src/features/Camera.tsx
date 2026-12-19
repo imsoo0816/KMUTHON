@@ -19,12 +19,12 @@ import { CourseSelectSheet } from '../components/CourseSelectSheet';
 interface Shot { file: Blob; id: string; at: string }
 /** Where to save. null lets the server classify by the capture time. */
 interface Target { courseId: string; week: number; manual: boolean }
-/** How long the "저장되었습니다" notice stays (spec §4.3: about 2 seconds). */
-const SAVED_NOTICE_MS = 2000;
+/** How long the "저장되었습니다" notice stays, long enough to tap "보러가기". */
+const SAVED_NOTICE_MS = 7000;
 function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify, reset } = useApp();
+  const { semester, notify, reset, go } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -136,7 +136,9 @@ export function CameraPage() {
     if (target?.manual) setManualCount(n => n + 1);
     else void refreshClass();
     // Shown on the camera as the Figma "저장 완료" notice; the app toast covers leaving the tab mid-save.
-    showStatus({ kind: 'saved', label: classLabel(name, photo.weekNumber) }, SAVED_NOTICE_MS);
+    showStatus({ kind: 'saved', label: classLabel(name, photo.weekNumber), onOpen: () => {
+      reset({ page: 'archive' }); go({ page: 'course', courseId: photo.courseId }); go({ page: 'week', courseId: photo.courseId, week: photo.weekNumber });
+    } }, SAVED_NOTICE_MS);
     notify(`${name ? `${name} · ` : ''}${photo.weekNumber}주차에 저장했어요.`);
   }
   function showStatus(next: SaveStatus | null, hideAfterMs?: number) {

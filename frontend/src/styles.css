@@ -691,3 +691,6 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .viewer-menu-icon--kakao { background: #fee500; color: #3a1d1d; }
 @media (prefers-reduced-motion: reduce) { .viewer, .viewer-photo img, .viewer-menu { animation: none; } }
 .recent-button:disabled { opacity: 1; cursor: default; }
+.camera-save-toast p { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.camera-save-toast-open { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; margin-right: -6px; padding: 6px 4px 6px 4px; border: 0; background: transparent; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; pointer-events: auto; opacity: .92; }
+.camera-save-toast-open:active { opacity: .6; }
