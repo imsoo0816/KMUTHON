@@ -30,7 +30,7 @@ if (publicDemo) {
   }
   let marker;
   try { marker = JSON.parse(await readFile(join(root, 'demo-metadata.json'), 'utf8')); } catch { throw new Error('Public demo requires an initialized synthetic data directory'); }
-  if (marker.isSynthetic !== true || marker.scenario !== demoScenario) throw new Error('Demo data directory does not match DEMO_SCENARIO');
+  if (marker.isSynthetic !== true || marker.scenario !== demoScenario || marker.assetSet !== 'asset59') throw new Error('Demo data directory must be an asset59 synthetic dataset matching DEMO_SCENARIO');
   try { await access(join(root, 'archive.sqlite')); } catch { throw new Error('Demo database is missing'); }
 }
 await mkdir(join(root, 'photos'), { recursive: true });
