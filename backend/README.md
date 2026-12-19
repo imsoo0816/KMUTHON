@@ -1,3 +1,61 @@
-# Backend
+# 백엔드 시연용 초기 구현
 
-백엔드 작업 폴더입니다.
+Node.js 24 이상이 필요합니다. 외부 패키지 설치 없이 실행할 수 있습니다. Node 내장 SQLite는 실험 기능으로 경고가 표시될 수 있습니다.
+
+```sh
+cd backend
+npm start
+```
+
+서버는 `http://127.0.0.1:3000`에서 실행됩니다. `PORT`로 포트를 바꿀 수 있습니다. 로컬 개발 프론트의 출처를 허용하려면 예를 들어 `CORS_ORIGINS=http://localhost:5173 npm start`로 실행하세요. 복수 출처는 쉼표로 구분합니다. SQLite 데이터와 원본 사진은 기본적으로 `backend/data/`에 저장되며 Git에 포함되지 않습니다. `DATA_DIR`로 저장 위치를 바꿀 수 있습니다.
+
+이 구현은 **인증이 없는 단일 사용자 로컬 시연용**입니다. 서버는 localhost에만 바인딩됩니다. 실제 사용자 데이터나 공개 배포에는 인증·사용자별 권한 관리·안전한 파일 저장을 먼저 구현해야 합니다.
+
+## 현재 API
+
+요청과 응답은 JSON이며, 사진 업로드만 multipart/form-data를 사용합니다. 상세 계약은 저장소의 `campus_archive_dev_spec.md`를 참고하세요.
+
+| 메서드 | 경로 | 기능 |
+|---|---|---|
+| GET | `/api/health`, `/api/me` | 상태, 데모 사용자 설정 |
+| PATCH | `/api/me/settings` | 기본 내보내기 방식 변경 |
+| POST | `/api/onboarding/complete` | 온보딩 완료 처리 |
+| GET, POST | `/api/semesters` | 학기 목록 및 등록 |
+| PATCH | `/api/semesters/:id` | 학기 수정 (사진이 있는 경우 날짜·시간대 변경 불가) |
+| GET, POST | `/api/semesters/:id/courses` | 과목 목록 및 등록 |
+| GET | `/api/courses/:id` | 과목과 수업 시간 상세 |
+| PATCH, DELETE | `/api/courses/:id` | 과목명 수정 및 빈 과목 삭제 |
+| GET, POST | `/api/courses/:id/schedules` | 수업 시간 목록 및 등록 |
+| PATCH, DELETE | `/api/schedules/:id` | 수업 시간 수정 및 삭제 |
+| GET | `/api/semesters/:id/current-class?at=...` | 시간대가 포함된 ISO 시각 기준 수업 분류 |
+| POST | `/api/photos` | 사진 저장 및 분류, 재시도 중복 방지 |
+| GET | `/api/semesters/:id/archive`, `/api/semesters/:id/photos` | 과목별 집계, 사진 목록 (`courseId` 필터 가능) |
+| GET | `/api/courses/:id/weeks`, `/api/courses/:id/weeks/:weekNumber` | 주차 목록, 사진 상세 |
+| GET | `/api/photos/:id`, `/api/photos/:id/image` | 사진 정보와 원본 |
+| PATCH, DELETE | `/api/photos/:id` | 과목·주차 변경 및 삭제 |
+| PATCH | `/api/photos/:id/analysis` | 추출 텍스트 직접 입력·수정 |
+| POST | `/api/photos/:id/analysis/retry` | 사진 분석 재시도 |
+| POST | `/api/courses/:id/weeks/:weekNumber/summary` | 주차 요약 생성 |
+
+사진 등록은 `file`, `semesterId`, `source`, `classification`, `clientRequestId`가 필수입니다. 카메라 사진은 시간대가 포함된 `capturedAt`도 필수입니다. 수동 분류와 갤러리 사진은 `courseId`, `weekNumber`를 지정합니다. 자동 분류 시 예상 과목과 주차를 보내면 서버가 충돌을 검증합니다. JPEG·PNG·WebP 원본을 최대 10MB까지 받습니다. 같은 `clientRequestId`로 재시도하면 기존 결과를 반환합니다.
+
+개강일이 포함된 월요일부터 1주 차로 계산하고, 학기 범위 밖이거나 일치하는 과목이 없거나 둘 이상인 경우 수동 선택이 필요합니다. 일정 시작은 포함하고 종료 시각은 제외합니다.
+
+## 테스트
+
+```sh
+cd backend
+npm test
+```
+
+사진 등록·이동·삭제 및 텍스트 수정 시 주차의 `contentVersion`이 증가합니다. 사진이 있는 학기의 날짜나 시간대 변경은 기존 주차와의 불일치를 막기 위해 현재 제한합니다. 사진 이동·삭제 시 원본 주차와 대상 주차의 버전이 갱신됩니다.
+
+## 이미지 분석 및 요약 설정
+
+OpenAI Responses API를 이용하는 선택 기능입니다. `OPENAI_API_KEY`와 이미지 입력을 지원하는 `OPENAI_MODEL` 환경 변수를 모두 설정하면 새로 저장한 사진을 비동기로 분석합니다. 예를 들어 본인에게 이용 권한이 있는 모델 이름을 `OPENAI_MODEL`에 지정하세요. 키는 서버 환경에만 보관하고 저장소나 프론트엔드에 넣지 않습니다. 실제 호출은 API 사용료가 발생할 수 있습니다.
+
+이 기능을 설정하면 **사진 원본과 요약 대상 텍스트가 OpenAI로 전송됩니다.** 촬영 및 외부 처리에 필요한 동의를 확인한 자료로만 사용하세요. `store: false`로 요청합니다. 설정이 없으면 사진은 `pending`으로 저장되며 분석이 자동으로 실행되지 않습니다. 이후 설정을 추가하고 서버를 재시작한 뒤 사진별 재시도 API를 호출할 수 있습니다. 처리 중 서버가 종료되면 상태는 재시작 시 `failed`가 됩니다.
+
+모든 사진의 분석이 완료되면 주차 요약 생성 API를 호출할 수 있습니다. 요약 중 자료가 변경되면 결과를 저장하지 않고 재시도를 요청합니다. 저장된 요약이 이후 자료 변경으로 오래되면 `stale`로 표시됩니다. 분석 텍스트의 오류는 직접 수정할 수 있습니다.
+
+실제 인증, 다중 사용자 권한 및 배포 설정은 아직 구현되지 않았습니다. 내보내기 문자열 생성은 명세서대로 프론트에서 처리합니다.
