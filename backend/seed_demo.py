@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--output', required=True, help='New directory to create for demo database and photos')
     parser.add_argument('--scenario', required=True, choices=('archive', 'camera'))
     parser.add_argument('--fixture', type=Path, default=BASE / 'fixtures' / 'catchup_dummy_data_v2.zip')
+    parser.add_argument('--assets-dir', type=Path, default=BASE / 'fixtures' / 'asset59' / 'assets')
     args = parser.parse_args()
     out = Path(args.output).expanduser().absolute()
     with zipfile.ZipFile(args.fixture) as archive:
@@ -38,8 +39,10 @@ def main():
                 raise ValueError('Photo references a missing week')
             if not re.fullmatch(r'assets/[A-Za-z0-9_-]+\.png', photo['imageKey']):
                 raise ValueError('Invalid fixture image path')
-            info = archive.getinfo(photo['imageKey'])
-            if info.file_size > 10 * 1024 * 1024:
+            asset = args.assets_dir / Path(photo['imageKey']).name
+            if not asset.is_file():
+                raise ValueError(f'Fixture image is missing: {asset.name}')
+            if asset.stat().st_size > 10 * 1024 * 1024:
                 raise ValueError('Fixture image exceeds size limit')
             photos.append(photo)
         # Refuse existing paths, including empty directories, to protect real data.
@@ -60,7 +63,7 @@ def main():
                 kept = set()
                 for photo in photos:
                     week = weeks[photo['weekRecordId']]
-                    image = archive.read(photo['imageKey'])
+                    image = (args.assets_dir / Path(photo['imageKey']).name).read_bytes()
                     if not image.startswith(b'\x89PNG\r\n\x1a\n'):
                         raise ValueError('Fixture asset is not a PNG')
                     (out / 'photos' / photo['id']).write_bytes(image)
@@ -71,7 +74,8 @@ def main():
                         notes = analysis.get('unreadableNotes')
                         if isinstance(notes, list):
                             notes = '\n'.join(str(note) for note in notes) or None
-                        db.execute('INSERT INTO photo_analysis VALUES(?,?,?,?,?)', (analysis['photoId'], analysis['rawText'], analysis.get('imageDescription'), notes, analysis['updatedAt']))
+                        raw_text = '[시연용 예시 텍스트: 사진과 내용이 다를 수 있습니다]\n' + analysis['rawText']
+                        db.execute('INSERT INTO photo_analysis VALUES(?,?,?,?,?)', (analysis['photoId'], raw_text, analysis.get('imageDescription'), notes, analysis['updatedAt']))
                 original_counts = Counter(p['weekRecordId'] for p in data['photos'])
                 kept_counts = Counter(p['weekRecordId'] for p in photos)
                 complete_weeks = set()
@@ -86,8 +90,9 @@ def main():
                 for summary in data['weeklySummaries']:
                     if summary['weekRecordId'] in complete_weeks:
                         week = weeks[summary['weekRecordId']]
-                        db.execute('INSERT INTO weekly_summaries VALUES(?,?,?,?,?)', (week['courseId'], week['weekNumber'], summary['text'], summary['basedOnVersion'], summary['generatedAt']))
-            metadata = {'isSynthetic': True, 'scenario': args.scenario, 'demoClock': data['demoClock'], 'archiveSnapshotAt': data['archiveSnapshotAt'], 'photoCount': len(photos), 'note': 'The server uses the real clock; demoClock can be supplied explicitly for a fixed test.'}
+                        summary_text = '[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]\n' + summary['text']
+                        db.execute('INSERT INTO weekly_summaries VALUES(?,?,?,?,?)', (week['courseId'], week['weekNumber'], summary_text, summary['basedOnVersion'], summary['generatedAt']))
+            metadata = {'isSynthetic': True, 'scenario': args.scenario, 'assetSet': 'asset59', 'demoClock': data['demoClock'], 'archiveSnapshotAt': data['archiveSnapshotAt'], 'photoCount': len(photos), 'note': 'Synthetic asset59 photos use existing example dates and text; the text may not match the images.'}
             (out / 'demo-metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
             print(json.dumps({'output': str(out), **metadata}, ensure_ascii=False))
         finally:
