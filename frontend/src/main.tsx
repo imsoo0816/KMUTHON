@@ -10,6 +10,7 @@ import { Onboarding, SettingsPage } from './features/Setup';
 import { CameraPage } from './features/Camera';
 import { ArchivePage, CoursePage, WeekPage, PhotosPage } from './features/Archive';
 import { ImportPage } from './features/Import';
+import { HomePage } from './features/Home';
 import './styles.css';
 
 function App() {
@@ -39,7 +40,7 @@ function App() {
     let active = true;
     reload().then(() => get<Settings>('/me')).then(me => {
       if (!active) return;
-      reset({ page: me.onboardingCompleted && !sessionStorage.getItem('demo-logged-out') ? 'camera' : 'auth' });
+      reset({ page: me.onboardingCompleted && !sessionStorage.getItem('demo-logged-out') ? 'home' : 'auth' });
       setReady(true);
     }).catch(e => { if (active) setError(errorMessage(e)); });
     return () => { active = false; clearTimeout(timer.current); };
@@ -63,6 +64,9 @@ function App() {
   else if (page === 'photos' && route.courseId && route.week) screen = <PhotosPage courseId={route.courseId} week={route.week} />;
   else if ((page === 'import' || page === 'classify') && route.courseId) screen = <ImportPage courseId={route.courseId} confirm={page === 'classify'} />;
   else screen = <SettingsPage route={route} />;
+  if (page === 'home') return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
+    <div className="app-frame app-frame--home"><HomePage /></div>
+  </AppContext.Provider>;
   return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
     <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' || page === 'import' || page === 'classify' ? 'app-frame--detail' : ''}`}>
       <StatusBar />
