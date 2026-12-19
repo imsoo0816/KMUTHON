@@ -15,7 +15,6 @@ type Analysis = { courses: DraftCourse[]; unreadableNotes: string[] };
 const days = ['월', '화', '수', '목', '금', '토', '일'];
 // Pastel fills from the design, handed out by course name so a course keeps its color on every screen.
 const palette = ['#e7d8ef', '#d8ece9', '#f8e8bc', '#d9e7d1', '#dce6f3', '#f4d7cf', '#f2e0cc', '#d9dcf2', '#efd9e4', '#e2e8c8'];
-const dotPalette = ['#d9c3ea', '#c3e2dd', '#f3d892', '#c5dcbb', '#c6d7ec', '#efc3b8', '#ebcca9', '#c3c8ea', '#e7c3d5', '#d2dcab'];
 function colorIndex(names: string[]) {
   const sorted = [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ko'));
   return (name: string) => Math.max(0, sorted.indexOf(name)) % palette.length;
@@ -97,6 +96,32 @@ export function TimetableManage() {
   </div>;
 }
 
+export function TimetableReview({ result }: { result: Analysis }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  const color = colorIndex(result.courses.map(c => c.name));
+  return <>
+    <header className="import-heading tt-heading">
+      <h1 ref={title} tabIndex={-1}>시간표 확인</h1>
+      <p>인식된 수업 정보가 맞는지 확인해 주세요.</p>
+    </header>
+    <ul className="tt-list">
+      {result.courses.map(c => {
+        const groups = new Map<string, number[]>();
+        for (const s of [...c.schedules].sort((a, b) => a.weekday - b.weekday)) {
+          const key = `${s.startTime}–${s.endTime}`; groups.set(key, [...(groups.get(key) || []), s.weekday]);
+        }
+        return <li key={c.name} className="tt-item">
+          <i style={{ background: palette[color(c.name)] }} aria-hidden="true" />
+          <span><strong>{c.name}</strong>
+            {[...groups].map(([time, wd]) => <small key={time}>{wd.map(d => days[d - 1]).join(', ')} · {time}</small>)}</span>
+        </li>;
+      })}
+    </ul>
+    {result.unreadableNotes.length > 0 && <div className="tt-notes"><strong>확인이 필요한 내용</strong>{result.unreadableNotes.map(n => <p key={n}>{n}</p>)}</div>}
+  </>;
+}
+
 const accepted = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** 시간표 등록 → 시간표 확인: upload a timetable capture, review what was read, then register it. */
@@ -137,40 +162,22 @@ export function TimetableUpload() {
     });
   }
   function reupload() { input.current?.click(); }
-  const color = colorIndex(result?.courses.map(c => c.name) || []);
 
-  if (result) return <div className="detail-page tt-page">
-    <div className="detail-scroll detail-scroll--fade tt-confirm-scroll">
+  if (result) return <div key="confirm" className="detail-page tt-page tt-import">
+    <div className="detail-scroll tt-confirm-scroll">
       <DetailTopBar title="" onBack={() => { if (action.busy) return; setResult(null); action.setError(''); }} />
-      <header className="import-heading tt-heading">
-        <h1>시간표 확인</h1>
-        <p>등록하면 이번 학기의 기존 수업 시간이 모두 교체돼요.</p>
-      </header>
-      <ul className="tt-list">
-        {result.courses.map(c => {
-          const groups = new Map<string, number[]>();
-          for (const s of [...c.schedules].sort((a, b) => a.weekday - b.weekday)) {
-            const key = `${s.startTime}–${s.endTime}`; groups.set(key, [...(groups.get(key) || []), s.weekday]);
-          }
-          return <li key={c.name} className="tt-item">
-            <i style={{ background: dotPalette[color(c.name)] }} aria-hidden="true" />
-            <span><strong>{c.name}</strong>
-              {[...groups].map(([time, wd]) => <small key={time}>{wd.map(d => days[d - 1]).join(', ')} · {time}</small>)}</span>
-          </li>;
-        })}
-      </ul>
-      {result.unreadableNotes.length > 0 && <div className="tt-notes"><strong>확인이 필요한 내용</strong>{result.unreadableNotes.map(n => <p key={n}>{n}</p>)}</div>}
-      <ErrorNotice message={action.error} />
+      <TimetableReview result={result} />
     </div>
-    <div className="detail-footer detail-footer--fade tt-footer">
+    <div className="detail-footer tt-footer">
+      <ErrorNotice message={action.error} />
       <button type="button" className="tt-outline-button" disabled={action.busy} onClick={reupload}>다시 업로드</button>
       <button type="button" className="export-button" disabled={action.busy} onClick={register}>{action.busy ? '등록하는 중' : '시간표 등록하기'}</button>
     </div>
     <input ref={input} className="visually-hidden" type="file" accept={accepted.join(',')} tabIndex={-1} aria-hidden="true" onChange={e => { pick(e.target.files); e.target.value = ''; }} />
   </div>;
 
-  return <div className="detail-page tt-page">
-    <div className="detail-scroll detail-scroll--fade tt-upload-scroll">
+  return <div key="upload" className="detail-page tt-page tt-import">
+    <div className="detail-scroll tt-upload-scroll">
       <DetailTopBar title="" onBack={back} />
       <header className="import-heading tt-heading">
         <h1>시간표 등록</h1>
@@ -179,10 +186,10 @@ export function TimetableUpload() {
       <button type="button" className={`tt-drop ${preview ? 'tt-drop--filled' : ''}`} disabled={action.busy} onClick={() => input.current?.click()} aria-label={preview ? '시간표 이미지 다시 선택' : '시간표 이미지 선택'}>
         {preview ? <img src={preview} alt="선택한 시간표" /> : <><span className="tt-drop-icon"><ImagePlusIcon size={40} /></span><span>시간표 이미지 선택</span></>}
       </button>
-      <ErrorNotice message={action.error} />
     </div>
-    <div className="detail-footer detail-footer--fade">
-      <button type="button" className="export-button" disabled={!file || action.busy} onClick={analyze}>{action.busy ? '분석하는 중' : '시간표 분석하기'}</button>
+    <div className="detail-footer tt-footer">
+      <ErrorNotice message={action.error} />
+      <button type="button" className="export-button" disabled={!semester || !file || action.busy} onClick={analyze}>{action.busy ? '분석하는 중' : '시간표 분석하기'}</button>
     </div>
     <input ref={input} className="visually-hidden" type="file" accept={accepted.join(',')} tabIndex={-1} aria-hidden="true" onChange={e => { pick(e.target.files); e.target.value = ''; }} />
   </div>;

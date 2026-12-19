@@ -79,23 +79,55 @@
   .tt-page .tt-manage-footer { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
 }
 
-/* Upload and confirmation screens from the existing timetable flow. */
-.tt-upload-scroll .tt-drop { flex: 1 0 360px; }
-.tt-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; padding: 0; overflow: hidden; border: 1px solid #dddddd; border-radius: 17px; background: #fff; color: #6a6a6a; font-size: 15px; font-weight: 500; }
-.tt-drop-icon { display: grid; color: #d34d3e; }
-.tt-drop--filled { padding: 10px; background: #fafafa; }
-.tt-drop--filled img { display: block; max-width: 100%; max-height: 100%; min-height: 0; flex: 1 1 0; object-fit: contain; border-radius: 8px; }
-.tt-drop:active { background: #f7f7f7; }
-.tt-list { display: flex; flex-direction: column; gap: 12px; margin: 22px 0 0; padding: 0; list-style: none; }
-.tt-item { position: relative; display: flex; align-items: center; min-height: 75px; padding: 12px 18px 12px 34px; border-radius: 12px; background: #fff; box-shadow: 2px 2px 5.2px 0 #cfcfcf33; }
-.tt-item > i { position: absolute; left: 16px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; }
-.tt-item > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.tt-item strong { color: #1d1d1d; font-size: 15px; font-weight: 500; }
-.tt-item small { color: #555; font-size: 16px; font-weight: 400; letter-spacing: .01em; }
+/* Figma 69:7033 — 시간표 등록 / 시간표 확인. The footer owns its space,
+   so the last course and retry messages stay reachable with Safari's toolbar open. */
+.tt-import { --tt-gutter: clamp(14px, 4vw, 17px); background: #f5f5f5; }
+.tt-import .detail-scroll { padding: 4px var(--tt-gutter) 12px; letter-spacing: 0; }
+.tt-import .tt-heading { margin-top: 6px; gap: 14px; }
+.tt-import .tt-heading h1 { font-size: 23px; }
+.tt-import .tt-heading p { font-size: 16px; color: #686868; word-break: keep-all; }
+.tt-upload-scroll .tt-heading { margin-top: 12px; gap: 20px; }
+.tt-drop {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 180px;
+  max-height: min(56dvh, 490px);
+  margin-top: 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e0e0e0;
+  border-radius: 17px;
+  background: #fff;
+  color: #686868;
+  font-size: 16px;
+}
+.tt-drop-icon { display: grid; color: #ce513b; }
+.tt-drop--filled { padding: 10px; }
+.tt-drop--filled img { display: block; width: 100%; min-height: 0; flex: 1 1 0; object-fit: contain; border-radius: 8px; }
+.tt-drop:active { background: #fafafa; }
+.tt-list { display: flex; flex-direction: column; gap: 11px; margin: 12px 0 0; padding: 0; list-style: none; }
+.tt-item { display: flex; align-items: center; gap: 11px; min-height: 75px; padding: 10px 12px; border-radius: 12px; background: #fff; }
+.tt-item > i { flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.tt-item > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.tt-item strong { color: #191919; font-size: 16px; font-weight: 500; }
+.tt-item small { color: #626262; font-size: clamp(16px, 4.8vw, 19px); font-variant-numeric: tabular-nums; }
 .tt-notes { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #fff4f2; color: #8a3a30; font-size: 13px; }
 .tt-notes strong { display: block; margin-bottom: 4px; font-weight: 700; }
-.tt-footer { flex-direction: column; gap: 10px; }
-.tt-outline-button { width: 100%; height: 46px; border: 1px solid #d34d3e; border-radius: 14px; background: #fff; color: #d34d3e; font-size: 16px; font-weight: 500; }
-.tt-outline-button:disabled { opacity: .5; }
+.tt-import .tt-footer {
+  flex-direction: column;
+  gap: 11px;
+  padding: 8px var(--tt-gutter) max(16px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+}
+.tt-footer .error { margin: 0; max-height: 20dvh; overflow-y: auto; }
+.tt-outline-button { width: 100%; height: 46px; border: 1px solid var(--tt-accent); border-radius: 12px; background: transparent; color: var(--tt-accent); font-size: 16px; font-weight: 500; }
+.tt-footer .export-button { border-radius: 12px; font-size: 18px; }
+.tt-footer .export-button:disabled { opacity: .76; }
 .tt-page .export-button svg { flex-shrink: 0; }
-.detail-scroll--fade.tt-confirm-scroll { padding-bottom: calc(131px + 56px + 12px + env(safe-area-inset-bottom, 0px)); }
+@media (max-height: 480px) {
+  .tt-import .tt-footer { gap: 6px; padding-block: 4px max(6px, env(safe-area-inset-bottom, 0px)); }
+  .tt-footer .export-button, .tt-footer .tt-outline-button { height: 44px; }
+}
