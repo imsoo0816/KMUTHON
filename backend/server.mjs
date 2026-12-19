@@ -48,6 +48,31 @@ function weekBounds(s, n) {
   const result = weekForDate(s, date); if (!result || result.weekNumber !== n) throw problem(400, 'INVALID_WEEK', '학기 범위의 주차를 선택해 주세요.'); return result;
 }
 function photoView(p) { const analysis = one('SELECT rawText,imageDescription,unreadableNotes,updatedAt FROM photo_analysis WHERE photoId=?', p.id); return { ...p, rawText: analysis?.rawText ?? null, imageDescription: analysis?.imageDescription ?? null, unreadableNotes: analysis?.unreadableNotes ?? null, imageUrl: `/api/photos/${p.id}/image`, thumbnailUrl: `/api/photos/${p.id}/image` }; }
+function localDateTime(at, timezone) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
+  const p = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}` };
+}
+function classPhotoCount(s, match, at) {
+  const date = localDateTime(at, s.timezone).date;
+  const { startTime, endTime } = match.schedule;
+  return q("SELECT capturedAt FROM photos WHERE courseId=? AND weekNumber=? AND source='camera'", match.course.id, match.weekNumber).filter(p => {
+    if (!p.capturedAt) return false;
+    const local = localDateTime(p.capturedAt, s.timezone);
+    return local.date === date && local.time >= `${startTime}:00` && local.time < `${endTime}:00`;
+  }).length;
+}
+function uploadView(p) {
+  const result = photoView(p);
+  if (p.source !== 'camera') return result;
+  if (p.classification === 'manual' && p.captureSessionId) {
+    result.sessionPhotoCount = one("SELECT COUNT(*) AS count FROM photos WHERE source='camera' AND captureSessionId=? AND courseId=? AND weekNumber=?", p.captureSessionId, p.courseId, p.weekNumber).count;
+  } else if (p.classification === 'automatic') {
+    const s = semester(p.semesterId); const match = classifyCurrentClass(s, schedulesFor(s.id), p.capturedAt);
+    if (match.status === 'matched' && match.course.id === p.courseId && match.weekNumber === p.weekNumber) result.sessionPhotoCount = classPhotoCount(s, match, p.capturedAt);
+  }
+  return result;
+}
 function startAnalysis(id) {
   if (!ai) return false;
   const p = photo(id);
@@ -87,12 +112,12 @@ async function handle(req, res) {
   if ((m = path.match(/^\/api\/courses\/([^/]+)$/)) && method === 'DELETE') { const c = course(m[1]); if (one('SELECT id FROM photos WHERE courseId=? LIMIT 1', c.id)) throw problem(409, 'COURSE_HAS_PHOTOS', '사진이 있는 과목은 삭제할 수 없습니다.'); db.exec('BEGIN'); try { run('DELETE FROM weekly_summaries WHERE courseId=?', c.id); run('DELETE FROM week_versions WHERE courseId=?', c.id); run('DELETE FROM courses WHERE id=?', c.id); db.exec('COMMIT'); } catch(e) { db.exec('ROLLBACK'); throw e; } res.writeHead(204); return res.end(); }
   if ((m = path.match(/^\/api\/courses\/([^/]+)\/schedules$/))) { course(m[1]); if (method === 'GET') return respond(res, 200, q('SELECT * FROM schedules WHERE courseId=?', m[1])); if (method === 'POST') { const b = await json(req); if (!validSchedule(b)) throw problem(400, 'INVALID_SCHEDULE', '요일과 수업 시간을 확인해 주세요.'); const id = randomUUID(); run('INSERT INTO schedules VALUES(?,?,?,?,?)', id, m[1], b.weekday, b.startTime, b.endTime); return respond(res, 201, one('SELECT * FROM schedules WHERE id=?', id)); } }
   if ((m = path.match(/^\/api\/schedules\/([^/]+)$/))) { const old = one('SELECT * FROM schedules WHERE id=?', m[1]); if (!old) throw missing(); if (method === 'PATCH') { const next = { ...old, ...await json(req) }; if (!validSchedule(next)) throw problem(400, 'INVALID_SCHEDULE', '요일과 수업 시간을 확인해 주세요.'); run('UPDATE schedules SET weekday=?,startTime=?,endTime=? WHERE id=?', next.weekday, next.startTime, next.endTime, old.id); return respond(res, 200, one('SELECT * FROM schedules WHERE id=?', old.id)); } if (method === 'DELETE') { run('DELETE FROM schedules WHERE id=?', old.id); res.writeHead(204); return res.end(); } }
-  if ((m = path.match(/^\/api\/semesters\/([^/]+)\/current-class$/)) && method === 'GET') { const s = semester(m[1]); let result; try { result = classifyCurrentClass(s, schedulesFor(s.id), url.searchParams.get('at') || new Date().toISOString()); } catch { throw bad('시간대가 포함된 올바른 촬영 시각을 입력해 주세요.'); } if (result.status === 'matched') { const at = url.searchParams.get('at') || new Date().toISOString(); const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: s.timezone, year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date(at)); result.sessionPhotoCount = q('SELECT capturedAt FROM photos WHERE courseId=? AND weekNumber=? AND source=?', result.course.id, result.weekNumber, 'camera').filter(p => p.capturedAt && new Intl.DateTimeFormat('en-CA', { timeZone: s.timezone, year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date(p.capturedAt)) === localDate).length; } return respond(res, 200, result); }
+  if ((m = path.match(/^\/api\/semesters\/([^/]+)\/current-class$/)) && method === 'GET') { const s = semester(m[1]); const at = url.searchParams.get('at') || new Date().toISOString(); let result; try { result = classifyCurrentClass(s, schedulesFor(s.id), at); } catch { throw bad('시간대가 포함된 올바른 촬영 시각을 입력해 주세요.'); } if (result.status === 'matched') result.sessionPhotoCount = classPhotoCount(s, result, at); return respond(res, 200, result); }
   if (path === '/api/photos' && method === 'POST') {
     const bytes = await body(req, 12 * 1024 * 1024); let form; try { form = await new Request('http://localhost', { method: 'POST', headers: { 'content-type': req.headers['content-type'] || '' }, body: bytes }).formData(); } catch { throw bad('multipart/form-data 요청을 확인해 주세요.'); }
     const get = name => { const v = form.get(name); return typeof v === 'string' ? v : null; }; const file = form.get('file'); const requestId = get('clientRequestId');
     if (!requestId || requestId.length > 200 || !file || typeof file.arrayBuffer !== 'function') throw bad('사진과 clientRequestId가 필요합니다.');
-    const prior = one('SELECT * FROM photos WHERE clientRequestId=?', requestId); if (prior) return respond(res, 200, photoView(prior));
+    const prior = one('SELECT * FROM photos WHERE clientRequestId=?', requestId); if (prior) return respond(res, 200, uploadView(prior));
     const s = semester(get('semesterId')); const source = get('source'); const classification = get('classification'); const capturedAt = get('capturedAt');
     if (!['camera','gallery'].includes(source) || !['automatic','manual'].includes(classification)) throw bad('촬영 출처와 분류 방식을 확인해 주세요.');
     if (source === 'camera' && !capturedAt) throw bad('카메라 사진에는 촬영 시각이 필요합니다.');
@@ -103,7 +128,7 @@ async function handle(req, res) {
     const image = Buffer.from(await file.arrayBuffer()); const mime = imageMime(image); if (!mime || image.length > 10 * 1024 * 1024) throw problem(400, 'UNSUPPORTED_IMAGE', '10MB 이하의 JPEG, PNG, WebP 이미지를 선택해 주세요.');
     const id = randomUUID(); await writeFile(join(root, 'photos', id), image, { flag: 'wx' });
     try { db.exec('BEGIN'); run('INSERT INTO photos(id,semesterId,courseId,weekNumber,capturedAt,uploadedAt,source,classification,clientRequestId,captureSessionId,mime) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, s.id, c.id, weekNumber, capturedAt, new Date().toISOString(), source, classification, requestId, get('captureSessionId'), mime); bumpVersion(c.id, weekNumber); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); await unlink(join(root, 'photos', id)); throw e; }
-    startAnalysis(id); return respond(res, 201, photoView(photo(id)));
+    startAnalysis(id); return respond(res, 201, uploadView(photo(id)));
   }
   if ((m = path.match(/^\/api\/photos\/([^/]+)\/image$/)) && method === 'GET') { const p = photo(m[1]); const image = await readFile(join(root, 'photos', p.id)); res.writeHead(200, { 'Content-Type': p.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); return res.end(image); }
   if ((m = path.match(/^\/api\/photos\/([^/]+)\/analysis$/)) && method === 'PATCH') { const p = photo(m[1]); const b = await json(req); if (typeof b.rawText !== 'string' || b.rawText.length > 200000 || (b.imageDescription != null && typeof b.imageDescription !== 'string') || (b.unreadableNotes != null && typeof b.unreadableNotes !== 'string')) throw bad('분석 텍스트를 확인해 주세요.'); db.exec('BEGIN'); try { run('INSERT INTO photo_analysis VALUES(?,?,?,?,?) ON CONFLICT(photoId) DO UPDATE SET rawText=excluded.rawText,imageDescription=excluded.imageDescription,unreadableNotes=excluded.unreadableNotes,updatedAt=excluded.updatedAt', p.id, b.rawText, b.imageDescription ?? null, b.unreadableNotes ?? null, new Date().toISOString()); run("UPDATE photos SET analysisStatus='completed' WHERE id=?", p.id); bumpVersion(p.courseId, p.weekNumber); db.exec('COMMIT'); } catch(e) { db.exec('ROLLBACK'); throw e; } analysisJobs.delete(p.id); return respond(res, 200, photoView(photo(p.id))); }
