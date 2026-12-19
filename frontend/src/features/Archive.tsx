@@ -4,7 +4,7 @@ import { get, imageUrl, post } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { dateInZone, galleryDateLabel, shortDate } from '../lib/dates';
 import { ExportSheet } from './ExportSheet';
-import { displaySummary, hasRunningAnalysis, summaryAvailability } from '../lib/summary';
+import { displaySummary, displayText, hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
 import { CourseFolderCard, courseFolderIcon } from '../components/CourseFolderCard';
 import { DateChips, DetailTopBar, PillSwitch, WeekCard } from '../components/ArchiveDetail';
@@ -140,7 +140,7 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
   const [exportOpen, setExportOpen] = useState(false);
   const closeExport = useCallback(() => setExportOpen(false), []);
   const action = useAction();
-  const d = detail.data && { ...detail.data, summary: { ...detail.data.summary, text: displaySummary(detail.data.summary.text) } };
+  const d = detail.data && { ...detail.data, photos: detail.data.photos.map(p => ({ ...p, rawText: displayText(p.rawText) })), summary: { ...detail.data.summary, text: displaySummary(detail.data.summary.text) } };
   // Text is grouped by the day each photo was taken, numbered across the whole week.
   const days = new Map<string, { photo: Photo; index: number }[]>();
   d?.photos.forEach((photo, index) => {

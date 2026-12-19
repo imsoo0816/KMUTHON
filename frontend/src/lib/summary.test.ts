@@ -23,3 +23,11 @@ it('removes only the old demo banner from displayed and exported summaries', asy
   expect(displaySummary('일반 요약\n[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]')).toBe('일반 요약\n[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]');
   expect(displaySummary(null)).toBeNull();
 });
+
+it('hides the legacy demo label at the start of photo text', async () => {
+  const { displayText } = await import('./summary');
+  expect(displayText('[시연용 예시 텍스트: 사진과 내용이 다를 수 있습니다]\n나눗셈 정리')).toBe('나눗셈 정리');
+  expect(displayText('나눗셈 정리\n[시연용 예시 텍스트: 사진과 내용이 다를 수 있습니다]')).toBe('나눗셈 정리\n[시연용 예시 텍스트: 사진과 내용이 다를 수 있습니다]');
+  expect(displayText('[시연용 가상 분석] 실제 사진을 인식한 결과가 아닙니다.\n저장된 사진을 확인해 주세요.')).toBe('저장된 사진을 확인해 주세요.');
+  expect(displayText(null)).toBeNull();
+});
