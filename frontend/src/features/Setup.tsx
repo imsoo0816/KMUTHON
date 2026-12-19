@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, Row } from '../components/ui';
 import { Dropdown } from '../components/Dropdown';
 import { SettingsHome } from './SettingsHome';
+import { TimetableManage, TimetableUpload } from './TimetableSettings';
 import { get, patch, post, remove } from '../lib/api';
 import { useApp, type Route } from '../lib/app-context';
 import { defaultSemester } from '../lib/dates';
@@ -149,7 +150,8 @@ export function Onboarding({ route }: { route: Route }) {
   return <Preference />;
 }
 export function SettingsPage({ route }: { route: Route }) {
-  if (route.page === 'schedule') return <Timetable settings />;
+  if (route.page === 'schedule') return <TimetableManage />;
+  if (route.page === 'timetable-upload') return <TimetableUpload />;
   if (route.page === 'course-settings') return <Timetable settings title="과목 관리" />;
   if (route.page === 'semester-settings') return <SemesterForm editing />;
   if (route.page === 'preference-settings') return <Preference editing />;
