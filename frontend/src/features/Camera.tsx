@@ -24,7 +24,7 @@ const SAVED_NOTICE_MS = 2000;
 function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify } = useApp();
+  const { semester, notify, reset } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -41,7 +41,9 @@ export function CameraPage() {
   const [thumbnail, setThumbnail] = useState('');
   const localImage = useRef('');
   const cameraArea = useRef<HTMLDivElement>(null);
-  const thumbnailArea = useRef<HTMLDivElement>(null);
+  const thumbnailArea = useRef<HTMLButtonElement>(null);
+  // The photo behind the thumbnail, opened large in the gallery when the thumbnail is tapped.
+  const lastPhotoId = useRef('');
   const capturing = useRef(false);
   const [captureBusy, setCaptureBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ url: string; from: DOMRect; to: DOMRect; id: string } | null>(null);
@@ -101,7 +103,7 @@ export function CameraPage() {
   useEffect(() => {
     if (!semester) return;
     let active = true;
-    get<Photo[]>('/semesters/' + semester.id + '/photos').then(p => { const recent = p.find(x => x.source === 'camera'); if (active && recent && !localImage.current) setThumbnail(imageUrl(recent.thumbnailUrl || recent.imageUrl)); }).catch(() => {});
+    get<Photo[]>('/semesters/' + semester.id + '/photos').then(p => { const recent = p.find(x => x.source === 'camera'); if (active && recent && !lastPhotoId.current) lastPhotoId.current = recent.id; if (active && recent && !localImage.current) setThumbnail(imageUrl(recent.thumbnailUrl || recent.imageUrl)); }).catch(() => {});
     return () => { active = false; };
   }, [semester]);
   useEffect(() => () => { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; }, []);
@@ -128,6 +130,7 @@ export function CameraPage() {
     return upload<Photo>(form);
   }
   function saved(photo: Photo, target: Target | null) {
+    lastPhotoId.current = photo.id;
     const name = courses.data?.find(c => c.id === photo.courseId)?.name || (auto?.course.id === photo.courseId ? auto.course.name : '');
 
     if (target?.manual) setManualCount(n => n + 1);
@@ -282,9 +285,10 @@ export function CameraPage() {
       {retrying.length > 0 ? <CameraSaveToast kind="saving" label={`${retrying.length}장 저장 중`} /> : saveStatus && <CameraSaveToast {...saveStatus} />}
     </div>
     <div className="camera-controls">
-      <div ref={thumbnailArea} className="recent-button" aria-label="최근 촬영한 사진">
-        {thumbnail && <img src={thumbnail} alt="최근 촬영한 사진" />}
-      </div>
+      <button type="button" ref={thumbnailArea} className="recent-button" aria-label="최근 촬영한 사진 크게 보기" disabled={!thumbnail}
+        onClick={() => reset({ page: 'archive', view: 'gallery', ...(lastPhotoId.current ? { photoId: lastPhotoId.current } : {}) })}>
+        {thumbnail && <img src={thumbnail} alt="" />}
+      </button>
       <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={captureBusy} data-pressed={pressed || undefined} disabled={!selectedId || captureBusy} onClick={shutter}
         onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
         <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />

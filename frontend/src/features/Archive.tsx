@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button, Empty, ErrorNotice, Notice } from '../components/ui';
 import { get, imageUrl, post } from '../lib/api';
 import { useApp } from '../lib/app-context';
@@ -11,6 +11,7 @@ import { DateChips, DetailTopBar, PillSwitch, WeekCard } from '../components/Arc
 import { parseSummary } from '../lib/summaryFormat';
 import { classDatesInWeek, scheduleSummary } from '../lib/schedule';
 import { Dropdown } from '../components/Dropdown';
+import { PhotoViewer } from '../components/PhotoViewer';
 import addPhotoIcon from '../assets/archive/add-photo.svg';
 import viewAllIcon from '../assets/archive/view-all-chevron.svg';
 import exportIcon from '../assets/archive/export.svg';
@@ -19,9 +20,11 @@ import filterChevron from '../assets/archive/gallery-filter-chevron.svg';
 import { type ArchiveCourse, type CourseDetail, type MaterialType, type Photo, type Week, type WeekDetail } from '../lib/types';
 
 const photoLabel = (i: number) => `판서 ${String(i + 1).padStart(2, '0')}`;
-export function ArchivePage() {
+export function ArchivePage({ initialView = 'weeks', photoId }: { initialView?: 'weeks' | 'gallery'; photoId?: string }) {
   const { semester, go } = useApp();
-  const [view, setView] = useState<'weeks' | 'gallery'>('weeks');
+  const [view, setView] = useState<'weeks' | 'gallery'>(initialView);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState(photoId);
   const [filter, setFilter] = useState('');
   const courses = useResource(() => semester ? get<ArchiveCourse[]>('/semesters/' + semester.id + '/archive') : Promise.resolve([]), [semester?.id]);
   const photos = useResource(() => semester && view === 'gallery' ? get<Photo[]>('/semesters/' + semester.id + '/photos' + (filter ? '?courseId=' + filter : '')) : Promise.resolve([]), [semester?.id, view, filter]);
@@ -30,6 +33,16 @@ export function ArchivePage() {
     const key = p.capturedAt ? dateInZone(new Date(p.capturedAt), semester?.timezone) : '날짜 미확인';
     groups.set(key, [...(groups.get(key) || []), p]);
   }
+  // The viewer moves through photos in the order the gallery shows them.
+  const ordered = [...groups.values()].flat();
+  // Opened from the camera's last-shot thumbnail: show that photo as soon as the gallery has loaded.
+  useEffect(() => {
+    if (!pendingPhoto || !photos.data?.length) return;
+    const i = ordered.findIndex(p => p.id === pendingPhoto);
+    if (i >= 0) setViewing(i);
+    setPendingPhoto(undefined);
+  }, [pendingPhoto, photos.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const courseName = (id: string) => courses.data?.find(c => c.id === id)?.name || '';
   return <div className="page-stack archive-page">
     <header className="archive-heading">
       <h1>나의 아카이브</h1>
@@ -52,11 +65,13 @@ export function ArchivePage() {
       {photos.data?.length === 0 && <Empty>아직 저장된 사진이 없어요.</Empty>}
       {[...groups.entries()].map(([date, list]) => <section className="gallery-day" key={date} aria-label={galleryDateLabel(date)}>
         <h3>{galleryDateLabel(date)}</h3>
-        <div className="gallery-row">{list.map((p, i) => <button type="button" key={p.id} className="gallery-photo" aria-label={`${galleryDateLabel(date)} ${photoLabel(i)} — ${p.weekNumber}주차 기록 보기`} onClick={() => go({ page: 'week', courseId: p.courseId, week: p.weekNumber })}>
+        <div className="gallery-row">{list.map((p, i) => <button type="button" key={p.id} className="gallery-photo" aria-label={`${galleryDateLabel(date)} ${photoLabel(i)} 크게 보기`} onClick={() => setViewing(ordered.indexOf(p))}>
           <img src={imageUrl(p.thumbnailUrl || p.imageUrl)} alt={`${galleryDateLabel(date)} ${photoLabel(i)}`} loading="lazy" />
         </button>)}</div>
       </section>)}
     </div>}
+    {view === 'gallery' && viewing !== null && <PhotoViewer photos={ordered} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)}
+      caption={p => [courseName(p.courseId), `${p.weekNumber}주차`].filter(Boolean).join(' ')} />}
   </div>;
 }
 /** "과목별 보기 / 갤러리 보기" pill switch — Figma "아카이브 - 주차별 보기". */
