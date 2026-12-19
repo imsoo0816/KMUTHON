@@ -12,3 +12,10 @@ export function summaryAvailability(week: WeekDetail): { canGenerate: boolean; r
 }
 
 export const hasRunningAnalysis = (week: Pick<WeekDetail, 'photos'>) => week.photos.some(p => p.analysisStatus === 'processing');
+
+/** Older demo records stored a banner as the first line of the summary itself. */
+export function displaySummary(text: string | null): string | null {
+  if (!text) return text;
+  return text.replace(/^\[시연용 예시 요약: 사진과 내용이 다를 수 있습니다\]\r?\n/, '')
+    .replace(/^\[시연용 가상 요약\] 실제 AI가 생성한 요약이 아닙니다\.\r?\n(?:\r?\n)?/, '');
+}
