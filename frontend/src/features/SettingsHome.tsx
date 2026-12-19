@@ -26,7 +26,7 @@ export function SettingsHome() {
     <button type="button" className="settings-profile" aria-label="계정 — 로그아웃" onClick={() => { if (confirm('로그아웃할까요?')) logout(); }}>
       <img src={avatarIcon} alt="" width={65} height={65} />
       <span><strong>내 계정</strong><small>{semester?.name || '로컬 시연 계정'}</small></span>
-      <Chevron className="settings-chevron--profile" />
+      <Chevron />
     </button>
     <nav className="settings-menu" aria-label="설정 메뉴">
       {menu.map(item => <button type="button" className="settings-item" key={item.page} onClick={() => go({ page: item.page })}>

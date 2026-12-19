@@ -505,7 +505,6 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .settings-profile small { margin-top: 5px; color: #858585; font-size: 14px; font-weight: 600; line-height: normal; }
 .settings-chevron { position: absolute; right: 12.25px; top: 50%; display: grid; place-items: center; width: 8.5px; height: 14.5px; margin-top: -7.25px; }
 .settings-chevron img { flex-shrink: 0; max-width: none; transform: rotate(-90deg); }
-.settings-chevron--profile { top: 55.25px; margin-top: 0; }
 .settings-menu { display: flex; flex-direction: column; gap: 11px; margin-top: 11px; }
 .settings-item { height: 69.5px; gap: 17px; padding: 0 34px 0 13px; border-radius: 14px; }
 .settings-item-icon { display: grid; flex-shrink: 0; place-items: center; width: 45px; height: 45px; border-radius: 10px; background: #fdefeb; }
