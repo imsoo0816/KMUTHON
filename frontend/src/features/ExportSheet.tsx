@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/app-context';
+import { SheetPortal } from '../components/SheetPortal';
 import { useAction } from '../lib/hooks';
 import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness, formatExport, missingNotice, type ExportOptions } from '../lib/export';
 import type { ExportMethod, MaterialType, Purpose, WeekDetail } from '../lib/types';
@@ -32,7 +33,13 @@ export function ExportSheet({ detail, initial, close }: { detail: WeekDetail; in
   const notice = !readiness.ready ? '' : readiness.stale ? STALE_SUMMARY : readiness.missing ? missingNotice(readiness.missing) : '';
   const set = (patch: Partial<ExportOptions>) => setOptions(o => ({ ...o, ...patch }));
 
-  // The preview grows with its text so it never scrolls on its own; the sheet scrolls instead.
+  // The preview always shows all of its text; when it does not fit, the sheet body scrolls.
+  // Show the thin scrollbar only while the sheet is being scrolled.
+  const [scrolling, setScrolling] = useState(false);
+  const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const onBodyScroll = () => { setScrolling(true); clearTimeout(scrollTimer.current); scrollTimer.current = setTimeout(() => setScrolling(false), 700); };
+  useEffect(() => () => clearTimeout(scrollTimer.current), []);
+
   useLayoutEffect(() => {
     const el = preview.current; if (!el) return;
     el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px';
@@ -56,10 +63,10 @@ export function ExportSheet({ detail, initial, close }: { detail: WeekDetail; in
     close();
   }
 
-  return <div className="course-sheet-backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+  return <SheetPortal><div className="course-sheet-backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div ref={sheet} className="course-sheet export-sheet" role="dialog" aria-modal="true" aria-labelledby="export-sheet-title" tabIndex={-1}>
       <button type="button" className="course-sheet-handle export-sheet-handle" aria-label="닫기" onClick={close} />
-      <div className="export-sheet-body">
+      <div className={`export-sheet-body${scrolling ? ' is-scrolling' : ''}`} onScroll={onBodyScroll}>
         <h2 id="export-sheet-title">학습 자료 내보내기</h2>
         <p className="export-sheet-sub">{detail.courseName} {detail.weekNumber}주차</p>
         <h3>내보낼 자료</h3>
@@ -83,5 +90,5 @@ export function ExportSheet({ detail, initial, close }: { detail: WeekDetail; in
         <button type="button" className="export-button" disabled={!readiness.ready || action.busy} onClick={() => void action.run(run)}>{actionLabel[options.method]}</button>
       </div>
     </div>
-  </div>;
+  </div></SheetPortal>;
 }
