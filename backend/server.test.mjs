@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+
+test('semester, classification, upload retry and archive work together', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kmuthon-test-'));
+  const port = 32000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: new URL('.', import.meta.url), env: { ...process.env, OPENAI_API_KEY: '', OPENAI_MODEL: '', DATA_DIR: dir, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const [output] = await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(([code]) => { throw new Error(`server exited ${code}`); }), new Promise((_, reject) => setTimeout(() => reject(new Error('server start timeout')), 5000))]);
+    assert.match(String(output), /listening/);
+    const base = `http://127.0.0.1:${port}`;
+    async function request(path, method = 'GET', data) { const res = await fetch(base + path, { method, ...(data ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {}) }); return { status: res.status, data: await res.json() }; }
+    const sem = await request('/api/semesters', 'POST', { name: '2026 2학기', startDate: '2026-09-01', endDate: '2026-12-18' }); assert.equal(sem.status, 201);
+    const c = await request(`/api/semesters/${sem.data.id}/courses`, 'POST', { name: '디자인 연구' }); assert.equal(c.status, 201);
+    const schedule = await request(`/api/courses/${c.data.id}/schedules`, 'POST', { weekday: 1, startTime: '10:00', endTime: '12:00' }); assert.equal(schedule.status, 201);
+    assert.equal((await request(`/api/schedules/${schedule.data.id}`, 'PATCH', { endTime: '13:00' })).data.endTime, '13:00');
+    const at = '2026-09-14T10:12:00+09:00'; const current = await request(`/api/semesters/${sem.data.id}/current-class?at=${encodeURIComponent(at)}`); assert.equal(current.data.weekNumber, 3);
+    function form(id, courseId = c.data.id) { const f = new FormData(); f.set('file', new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')], { type: 'image/png' }), 'photo.png'); for (const [k,v] of Object.entries({ semesterId:sem.data.id, source:'camera', classification:'automatic', capturedAt:at, clientRequestId:id, courseId, weekNumber:'3' })) f.set(k,v); return f; }
+    let response = await fetch(`${base}/api/photos`, { method:'POST', body:form('one') }); assert.equal(response.status, 201); const p = await response.json(); assert.equal(p.weekNumber, 3);
+    assert.equal((await request(`/api/semesters/${sem.data.id}`, 'PATCH', { startDate: '2026-09-02' })).status, 409);
+    assert.equal((await fetch(`${base}/api/courses/${c.data.id}`, { method:'DELETE' })).status, 409);
+    response = await fetch(`${base}/api/photos`, { method:'POST', body:form('one') }); assert.equal(response.status, 200); assert.equal((await response.json()).id, p.id);
+    response = await fetch(`${base}/api/photos`, { method:'POST', body:form('two','wrong-course') }); assert.equal(response.status, 409);
+    const archive = await request(`/api/semesters/${sem.data.id}/archive`); assert.equal(archive.data[0].photoCount, 1);
+    const detail = await request(`/api/courses/${c.data.id}/weeks/3`); assert.equal(detail.data.photos[0].id, p.id); assert.equal(detail.data.photos[0].analysisStatus, 'pending');
+    response = await fetch(`${base}${p.imageUrl}`); assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'image/png');
+    let edit = await request(`/api/photos/${p.id}/analysis`, 'PATCH', { rawText: '판서 내용' }); assert.equal(edit.status, 200); assert.equal(edit.data.rawText, '판서 내용');
+    let updated = await request(`/api/courses/${c.data.id}/weeks/3`); assert.equal(updated.data.contentVersion, 2); assert.equal(updated.data.analysisCounts.completed, 1);
+    assert.equal((await request(`/api/courses/${c.data.id}/weeks/3/summary`, 'POST')).status, 503);
+    edit = await request(`/api/photos/${p.id}`, 'PATCH', { courseId: c.data.id, weekNumber: 2 }); assert.equal(edit.data.weekNumber, 2);
+    updated = await request(`/api/courses/${c.data.id}/weeks/3`); assert.equal(updated.data.contentVersion, 3); assert.equal(updated.data.photoCount, 0);
+    updated = await request(`/api/courses/${c.data.id}/weeks/2`); assert.equal(updated.data.contentVersion, 1); assert.equal(updated.data.photos[0].rawText, '판서 내용');
+    response = await fetch(`${base}/api/photos/${p.id}`, { method: 'DELETE' }); assert.equal(response.status, 204);
+    assert.equal((await request(`/api/photos/${p.id}`)).status, 404);
+  } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, { recursive:true, force:true }); }
+});
+
+test('configured analysis and weekly summary persist and become stale after an edit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kmuthon-ai-test-'));
+  const port = 32000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, ['--import', './test-support/mock-ai.mjs', 'server.mjs'], { cwd: new URL('.', import.meta.url), env: { ...process.env, OPENAI_API_KEY: 'test-only', OPENAI_MODEL: 'test-only', DATA_DIR: dir, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error('server exited'); })]);
+    const base = `http://127.0.0.1:${port}`;
+    async function post(path, body) { const res = await fetch(base + path, { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body) }); assert.equal(res.status, 201); return res.json(); }
+    const sem = await post('/api/semesters', { name:'학기', startDate:'2026-09-01', endDate:'2026-12-18' });
+    const c = await post(`/api/semesters/${sem.id}/courses`, { name:'과목' });
+    const form = new FormData(); form.set('file', new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')]), 'photo.png');
+    for (const [k,v] of Object.entries({ semesterId:sem.id, source:'gallery', classification:'manual', courseId:c.id, weekNumber:'3', clientRequestId:'test' })) form.set(k,v);
+    let res = await fetch(`${base}/api/photos`, { method:'POST', body:form }); assert.equal(res.status, 201); const p = await res.json();
+    let photo;
+    for (let i = 0; i < 50; i++) { res = await fetch(`${base}/api/photos/${p.id}`); photo = await res.json(); if (photo.analysisStatus === 'completed') break; await new Promise(resolve => setTimeout(resolve, 10)); }
+    assert.equal(photo.analysisStatus, 'completed'); assert.equal(photo.rawText, '자동 추출 텍스트');
+    res = await fetch(`${base}/api/courses/${c.id}/weeks/3/summary`, { method:'POST' }); assert.equal(res.status, 200); assert.equal((await res.json()).text, '주차 통합 요약');
+    res = await fetch(`${base}/api/photos/${p.id}/analysis`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({rawText:'수정된 텍스트'}) }); assert.equal(res.status, 200);
+    res = await fetch(`${base}/api/courses/${c.id}/weeks/3`); assert.equal((await res.json()).summary.status, 'stale');
+  } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, {recursive:true,force:true}); }
+});
