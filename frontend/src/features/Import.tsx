@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorNotice } from '../components/ui';
 import { DateChips, DetailTopBar } from '../components/ArchiveDetail';
 import { SheetPortal } from '../components/SheetPortal';
+import { useSheetScroll } from '../lib/sheetScroll';
 import { get, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { dateInZone, weekForDate } from '../lib/dates';
@@ -103,6 +104,7 @@ function WeekSheet({ course, items, close, onSaved }: { course: CourseDetail; it
   const action = useAction();
   const sheet = useRef<HTMLDivElement>(null);
   const weeks = useResource(() => get<Week[]>('/courses/' + course.id + '/weeks'), [course.id]);
+  const body = useSheetScroll<HTMLDivElement>([weeks.data, items.length]);
   const today = dateInZone(new Date(), semester?.timezone);
   const list = (weeks.data || []).filter(w => w.photoCount > 0 || w.weekStartDate <= today).sort((a, b) => b.weekNumber - a.weekNumber);
   // Suggest the week the photos were taken in; without capture dates, this week.
@@ -137,7 +139,7 @@ function WeekSheet({ course, items, close, onSaved }: { course: CourseDetail; it
   return <SheetPortal><div className="course-sheet-backdrop" onClick={e => { if (e.target === e.currentTarget && !action.busy) close(); }}>
     <div ref={sheet} className="course-sheet export-sheet import-sheet" role="dialog" aria-modal="true" aria-labelledby="import-sheet-title" tabIndex={-1}>
       <button type="button" className="course-sheet-handle export-sheet-handle" aria-label="닫기" disabled={action.busy} onClick={close} />
-      <div className="export-sheet-body">
+      <div ref={body.ref} className={`export-sheet-body ${body.className}`} onScroll={body.onScroll}>
         <h2 id="import-sheet-title">등록할 주차 선택</h2>
         <p className="export-sheet-sub">{course.name}에 추가할 사진 {items.length}장</p>
         <div className="import-strip">{items.map(i => <img key={i.id} src={i.url} alt="" />)}</div>
