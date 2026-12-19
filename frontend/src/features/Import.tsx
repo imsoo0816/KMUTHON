@@ -96,8 +96,8 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
         </button>
         {items.filter(i => !i.saved).map(photoTile)}
       </div>
-      {demoItems.some(i => !savedDemo.includes(i.id)) && <section aria-label="시연용 가상 사진">
-        <p className="muted">시연용 가상 판서 사진</p>
+      {demoItems.some(i => !savedDemo.includes(i.id)) && <section aria-label="사진 목록">
+        <p className="muted">판서 사진</p>
         <div className="import-grid">{demoItems.filter(i => !savedDemo.includes(i.id)).map(photoTile)}</div>
       </section>}
     </div>

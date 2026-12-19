@@ -17,6 +17,6 @@ describe('synthetic demo photo gallery', () => {
     const file = await loadDemoGalleryFile('/demo-gallery/example.png', mock);
     expect(file.type).toBe('image/png'); expect(file.size).toBe(3);
     const missing = vi.fn().mockResolvedValue(new Response(null, { status: 404 })) as unknown as typeof fetch;
-    await expect(loadDemoGalleryFile('/missing.png', missing)).rejects.toThrow('시연용 사진을 불러오지 못했어요.');
+    await expect(loadDemoGalleryFile('/missing.png', missing)).rejects.toThrow('사진을 불러오지 못했어요.');
   });
 });

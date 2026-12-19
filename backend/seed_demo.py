@@ -74,7 +74,7 @@ def main():
                         notes = analysis.get('unreadableNotes')
                         if isinstance(notes, list):
                             notes = '\n'.join(str(note) for note in notes) or None
-                        raw_text = '[시연용 예시 텍스트: 사진과 내용이 다를 수 있습니다]\n' + analysis['rawText']
+                        raw_text = analysis['rawText']
                         db.execute('INSERT INTO photo_analysis VALUES(?,?,?,?,?)', (analysis['photoId'], raw_text, analysis.get('imageDescription'), notes, analysis['updatedAt']))
                 original_counts = Counter(p['weekRecordId'] for p in data['photos'])
                 kept_counts = Counter(p['weekRecordId'] for p in photos)
@@ -90,7 +90,7 @@ def main():
                 for summary in data['weeklySummaries']:
                     if summary['weekRecordId'] in complete_weeks:
                         week = weeks[summary['weekRecordId']]
-                        summary_text = '[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]\n' + summary['text']
+                        summary_text = summary['text']
                         db.execute('INSERT INTO weekly_summaries VALUES(?,?,?,?,?)', (week['courseId'], week['weekNumber'], summary_text, summary['basedOnVersion'], summary['generatedAt']))
             metadata = {'isSynthetic': True, 'scenario': args.scenario, 'assetSet': 'asset59', 'demoClock': data['demoClock'], 'archiveSnapshotAt': data['archiveSnapshotAt'], 'photoCount': len(photos), 'note': 'Synthetic asset59 photos use existing example dates and text; the text may not match the images.'}
             (out / 'demo-metadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

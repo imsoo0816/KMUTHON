@@ -26,7 +26,7 @@ test('public demo seeds isolated fake data, uses allowed origin and disables AI'
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, {recursive:true,force:true}); }
 });
 
-test('optional public demo mock is visibly labeled and completes capture and summary', async () => {
+test('optional public demo mock completes capture and summary without demo labels', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'kmuthon-public-mock-'));
   const port = 32000 + Math.floor(Math.random() * 20000);
   const child = spawn(process.execPath, ['server.mjs'], { cwd, env: { ...process.env, DEMO_PUBLIC:'1', DEMO_AI_MODE:'mock', DEMO_SCENARIO:'camera', DATA_DIR:join(dir, 'demo'), CORS_ORIGINS:'https://frontend.example', PORT:String(port), OPENAI_API_KEY:'must-not-be-used', OPENAI_MODEL:'must-not-be-used' }, stdio:['ignore','pipe','pipe'] });
@@ -38,9 +38,9 @@ test('optional public demo mock is visibly labeled and completes capture and sum
     let res = await fetch(`${base}/api/photos`, { method:'POST', body:form }); assert.equal(res.status, 201); const saved = await res.json();
     let photo;
     for (let i = 0; i < 50; i++) { photo = await (await fetch(`${base}/api/photos/${saved.id}`)).json(); if (photo.analysisStatus === 'completed') break; await new Promise(resolve => setTimeout(resolve, 10)); }
-    assert.equal(photo.analysisStatus, 'completed'); assert.match(photo.rawText, /실제 사진을 인식한 결과가 아닙니다/);
-    res = await fetch(`${base}/api/courses/course_number_theory/weeks/3/summary`, { method:'POST' }); assert.equal(res.status, 200); assert.match((await res.json()).text, /실제 AI가 생성한 요약이 아닙니다/);
+    assert.equal(photo.analysisStatus, 'completed'); assert.equal(photo.rawText, '저장된 사진을 확인해 주세요.');
+    res = await fetch(`${base}/api/courses/course_number_theory/weeks/3/summary`, { method:'POST' }); assert.equal(res.status, 200); assert.doesNotMatch((await res.json()).text, /시연용|가상 요약/);
     const schedule = new FormData(); schedule.set('file', new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')]), 'schedule.png');
-    res = await fetch(`${base}/api/semesters/sem_2026_2/timetable/analysis`, { method:'POST', body:schedule }); assert.equal(res.status, 200); const preview = await res.json(); assert.equal(preview.courses.length, 6); assert.match(preview.unreadableNotes[0], /이미지는 분석되지 않았습니다/);
+    res = await fetch(`${base}/api/semesters/sem_2026_2/timetable/analysis`, { method:'POST', body:schedule }); assert.equal(res.status, 200); const preview = await res.json(); assert.equal(preview.courses.length, 6); assert.deepEqual(preview.unreadableNotes, []);
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, {recursive:true,force:true}); }
 });
