@@ -13,6 +13,9 @@
   --radius: 10px;
 }
 * { box-sizing: border-box; }
+/* No visible scrollbars anywhere, like a phone app; scrolling still works by wheel, touch and keyboard. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 body { margin: 0; min-width: 300px; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
@@ -37,7 +40,7 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   color: var(--muted); font-size: 11px; font-weight: 700;
 }
 .status-dots { position: absolute; left: 37%; letter-spacing: 2px; font-size: 8px; }
-.screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; scrollbar-width: thin; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; }
 .page-stack { display: flex; flex-direction: column; gap: 14px; }
 .fill { min-height: 100%; }
 .compact { gap: 8px; }
@@ -311,8 +314,6 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .course-sheet-handle:focus-visible { outline-offset: 6px; }
 .course-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 clamp(16px, 6.8vw, 27px) max(24px, env(safe-area-inset-bottom, 0px)) clamp(16px, 7vw, 28px); }
 .course-sheet-body .course-card { flex-shrink: 0; }
-.course-sheet-body { scrollbar-width: none; }
-.course-sheet-body::-webkit-scrollbar { display: none; }
 .course-sheet-message { color: #5d5d5d; font-size: 13px; font-weight: 600; line-height: 1.42; }
 @keyframes course-sheet-up { from { transform: translateY(40px); opacity: .6; } }
 @keyframes course-sheet-fade { from { opacity: 0; } }
