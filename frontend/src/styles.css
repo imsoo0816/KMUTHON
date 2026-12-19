@@ -18,16 +18,17 @@
 *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 /* No rubber-band bounce or pull-to-refresh: the page itself never moves, only its lists scroll. */
 html, body { overscroll-behavior: none; }
-body { margin: 0; min-width: 300px; }
+body { margin: 0; min-width: 300px; overflow: hidden; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; opacity: .52; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #616b79; outline-offset: 2px; }
 button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-#root { min-height: 100dvh; display: flex; justify-content: center; align-items: center; }
+#root { height: 100vh; height: 100dvh; display: flex; justify-content: center; align-items: center; }
 .app-frame {
-  width: min(100%, 390px);
-  height: min(844px, 100dvh);
+  width: 402px;
+  height: min(874px, calc(100vh - 32px));
+  height: min(874px, calc(100dvh - 32px));
   background: var(--surface);
   border: 0;
   box-shadow: 0 0 0 1px var(--line); /* drawn outside, so the inside stays exactly 402px wide like Figma */
@@ -185,13 +186,13 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .import-row { display: flex; gap: 10px; align-items: center; }
 .import-row .field { flex: 1; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.boot { padding: 24px; display: grid; gap: 12px; }
-@media (max-width: 430px) {
-  :root { background: var(--surface); }
-  .app-frame { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+.boot {
+  display: grid; gap: 12px; max-height: 100%; overflow: auto;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
-@media (min-height: 870px) and (min-width: 431px) {
-  .app-frame { box-shadow: 0 0 0 1px var(--line), 0 12px 40px #20232615; }
+@media (min-height: 870px) {
+  .app-frame[data-display="preview"] { box-shadow: 0 0 0 1px var(--line), 0 12px 40px #20232615; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .heading h1 { font-weight: 700; }
@@ -206,72 +207,57 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .camera-save-toast-check { left: 6px; top: 7px; }
 
 
-/* Safari uses the available viewport, including when its toolbar changes. */
-@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
-  :root, #root { background: var(--surface); }
-  html, body, #root { width: 100%; min-height: 100%; }
-  body { overflow: hidden; }
-  #root { height: 100vh; height: 100dvh; }
-  .app-frame {
-    width: 100%;
-    height: 100vh;
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-    box-shadow: none;
-  }
-  .status-bar { display: none; }
-  .screen {
-    padding-left: clamp(16px, 6vw, 24px);
-    padding-right: clamp(16px, 6vw, 24px);
-    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
-    -webkit-overflow-scrolling: touch;
-  }
-  .bottom-nav, .app-frame--camera .bottom-nav {
-    margin-inline: clamp(16px, 6vw, 24px);
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  }
-  .bottom-nav button { min-height: 44px; }
-  .field input, .field select, .field textarea { font-size: 16px; }
-  .camera-preview { min-height: 160px; height: auto; }
-  .sheet {
-    position: fixed;
-    inset: auto 0 0;
-    margin: 0;
-    width: 100%;
-    max-width: none;
-    max-height: 90vh;
-    max-height: 90dvh;
-  }
-  .sheet-body {
-    border-radius: 16px 16px 0 0;
-    padding: 16px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  }
-  .sticky-action { bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px))); }
-  #root:has(.app-frame--camera) { background: #000; }
+/* The frame owns the native top and side insets. Each page footer owns the bottom inset. */
+.app-frame[data-display="device"] {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  padding: max(12px, env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px)
+    0 env(safe-area-inset-left, 0px);
 }
-
-@media (min-width: 601px) and (pointer: fine), (min-width: 601px) and (min-height: 601px) {
-  .app-frame {
-    /* Same size as the Figma frame (402 × 874) so bars and cards keep the design's proportions. */
-    width: 402px;
-    height: min(874px, calc(100vh - 32px));
-    height: min(874px, calc(100dvh - 32px));
-  }
-  .screen { padding-inline: 24px; }
+:where([data-display="device"]) .screen {
+  padding: 0 clamp(16px, 6vw, 24px) max(16px, env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+[data-display="device"] .field :is(input, select, textarea) { font-size: 16px; }
+[data-display="device"] .sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px)));
+}
+[data-display="device"] .sheet-body {
+  border-radius: 16px 16px 0 0;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+[data-display="device"] .sticky-action { bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px))); }
+[data-display="device"] .course-sheet-backdrop {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+@media (max-height: 520px) {
+  .app-frame--camera[data-display="device"] .screen { overflow-y: auto; }
+  [data-display="device"] .camera-layout { min-height: min-content; gap: 8px; padding-top: 0; }
+  [data-display="device"] .camera-tabbar { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  [data-display="device"] .export-sheet { height: calc(100% - 16px); }
 }
 
 /* Archive main — Figma "아카이브 - 주차별 보기" (402 × 874). */
 .app-frame--archive, .archive-tabbar { font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .app-frame--archive { background: #ececec; }
 /* As in Figma, the list runs 22px under the tab bar (behind its fade), so six courses fit without scrolling. */
-.app-frame--archive .screen { padding: 0 clamp(16px, 6.8vw, 27px) 0 clamp(16px, 7vw, 28px); overflow-x: hidden; }
+.app-frame--archive .screen {
+  --archive-clearance: 54px;
+  padding: 0 clamp(16px, 6.8vw, 27px) 0 clamp(16px, 7vw, 28px);
+  overflow-x: hidden;
+  scroll-padding-bottom: var(--archive-clearance);
+}
 .app-frame--archive .archive-tabbar { margin-top: -22px; z-index: 1; }
 .app-frame--archive .gallery { padding-bottom: 32px; }
+/* The tab bar overlaps the list by 22px plus its 29px fade; leave room so the last course card scrolls fully clear. */
+.app-frame--archive .course-list { padding-bottom: var(--archive-clearance); }
 .archive-page { gap: 16px; padding-top: clamp(8px, 3dvh, 22px); }
 .archive-heading { display: flex; flex-direction: column; gap: 6.65px; margin: 0 0 7.75px 1px; line-height: 1.42; letter-spacing: .01em; }
 .archive-heading h1 { margin: 0; font-size: 24px; font-weight: 700; color: #000; }
@@ -498,7 +484,8 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .dropdown--field .dropdown-trigger { width: 100%; justify-content: space-between; gap: 8px; padding: 2px 0; color: var(--ink); font-size: 15px; text-align: left; }
 .dropdown--field .dropdown-trigger:disabled { opacity: .52; }
 .dropdown--field .dropdown-menu { max-width: none; }
-@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) { .dropdown--field .dropdown-trigger { font-size: 16px; } .dropdown-menu li { min-height: 42px; font-size: 14px; } }
+[data-display="device"] .dropdown--field .dropdown-trigger { font-size: 16px; }
+[data-display="device"] .dropdown-menu li { min-height: 42px; font-size: 14px; }
 .archive-tabbar-tint { display: block; width: 30px; height: 30px; margin-top: 7px; background: #d34d3e; -webkit-mask: no-repeat center / 30px 30px; mask: no-repeat center / 30px 30px; }
 /* Why the export button is off, right above it. */
 .export-blocked { margin: 0 4px 10px; color: #b2453a; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; text-align: center; }
@@ -592,27 +579,25 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
   background: url("./assets/home/home-screen.webp") center top / 100% auto no-repeat;
   pointer-events: none;
 }
-@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
-  .app-frame--home {
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
-    background: linear-gradient(110deg, #c5bfbd, #d4cbc6 48%, #bbb6b5);
-  }
-  .home {
-    /* Clip the baked-in clock and island inside the safe area, even in full screen. */
-    --home-crop: calc(62 * var(--u));
-    width: min(100%, 140dvh);
-    align-self: center;
-  }
-  .home::before {
-    top: calc(-1 * var(--home-crop));
-    min-height: calc(710 * var(--u));
-    background: none;
-    /* Stretch only the empty band between the icons and dock in the 850 × 1850 image. */
-    box-sizing: border-box;
-    border: solid transparent;
-    border-width: calc(1088 * 402 / 850 * var(--u)) 0 calc(368 * 402 / 850 * var(--u));
-    border-image: url("./assets/home/home-screen.webp") 1088 0 368 fill stretch;
-  }
+.app-frame--home[data-display="device"] {
+  padding-top: env(safe-area-inset-top, 0px);
+  background: linear-gradient(110deg, #c5bfbd, #d4cbc6 48%, #bbb6b5);
+}
+[data-display="device"] .home {
+  /* Clip the baked-in clock and island inside the safe area, even in full screen. */
+  --home-crop: calc(62 * var(--u));
+  width: min(100%, 140dvh);
+  align-self: center;
+}
+[data-display="device"] .home::before {
+  top: calc(-1 * var(--home-crop));
+  min-height: calc(710 * var(--u));
+  background: none;
+  /* Stretch only the empty band between the icons and dock in the 850 × 1850 image. */
+  box-sizing: border-box;
+  border: solid transparent;
+  border-width: calc(1088 * 402 / 850 * var(--u)) 0 calc(368 * 402 / 850 * var(--u));
+  border-image: url("./assets/home/home-screen.webp") 1088 0 368 fill stretch;
 }
 .home-widget {
   position: absolute; left: calc(19.9 * var(--u)); top: calc(88.4 * var(--u) - var(--home-crop, 0px)); width: calc(175.6 * var(--u)); height: calc(178.8 * var(--u));

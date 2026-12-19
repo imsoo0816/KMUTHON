@@ -6,7 +6,7 @@ import { useAction } from '../lib/hooks';
 import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness, formatExport, missingNotice, type ExportOptions } from '../lib/export';
 import type { ExportMethod, MaterialType, Purpose, WeekDetail } from '../lib/types';
 
-const materialOptions: { value: MaterialType; label: string }[] = [{ value: 'full_text', label: '원본 텍스트' }, { value: 'summary', label: '주차 요약본' }];
+const materialOptions: { value: MaterialType; label: string }[] = [{ value: 'summary', label: '주차 요약본' }, { value: 'full_text', label: '원본 텍스트' }];
 const methodOptions: { value: ExportMethod; label: string }[] = [{ value: 'copy', label: '텍스트 복사' }, { value: 'txt', label: 'TXT 파일' }, { value: 'ai_prompt', label: 'AI 프롬프트' }];
 const purposeOptions: { value: Purpose; label: string }[] = [{ value: 'review', label: '복습' }, { value: 'exam', label: '시험 대비' }, { value: 'quiz', label: '예상 문제' }, { value: 'custom', label: '직접 입력' }];
 const actionLabel: Record<ExportMethod, string> = { copy: '텍스트 복사', txt: 'TXT 파일 다운로드', ai_prompt: 'AI 프롬프트 복사' };

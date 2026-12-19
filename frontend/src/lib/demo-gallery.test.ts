@@ -3,13 +3,13 @@ import { demoGallery } from './demo-gallery-data';
 import { loadDemoGalleryFile } from './demo-gallery';
 
 describe('synthetic demo photo gallery', () => {
-  it('contains the V2 photos with local PNG names and captured dates', () => {
-    expect(demoGallery).toHaveLength(43);
-    expect(demoGallery.filter(p => p.courseId === 'course_number_theory')).toHaveLength(12);
-    expect(new Set(demoGallery.map(p => p.id)).size).toBe(43);
+  it('contains the 15 synthetic gallery images with local PNG names', () => {
+    expect(demoGallery).toHaveLength(15);
+    expect(demoGallery.filter(p => p.id.startsWith('gallery_class_'))).toHaveLength(6);
+    expect(demoGallery.filter(p => p.id.startsWith('gallery_daily_'))).toHaveLength(9);
+    expect(new Set(demoGallery.map(p => p.id)).size).toBe(15);
     for (const item of demoGallery) {
-      expect(item.asset).toMatch(/^photo_[a-z0-9_]+\.png$/);
-      expect(Number.isNaN(Date.parse(item.capturedAt))).toBe(false);
+      expect(item.asset).toMatch(/^gallery_(class|daily)_[0-9]+\.png$/);
     }
   });
   it('uploads the selected fixture bytes as a PNG and reports a missing asset', async () => {

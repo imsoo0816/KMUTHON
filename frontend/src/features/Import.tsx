@@ -35,12 +35,12 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
   const course = useResource(() => get<CourseDetail>('/courses/' + courseId), [courseId]);
-  // Synthetic V2 assets are explicitly labeled and never read from the device gallery.
-  const demoItems = useMemo<Item[]>(() => demoGallery.filter(p => p.courseId === courseId).map(p => ({
+  // Asset59's gallery contains independent synthetic images with no known capture dates.
+  const demoItems = useMemo<Item[]>(() => demoGallery.map(p => ({
     id: `${demoBatch}-${p.id}`, url: `${import.meta.env.BASE_URL}demo-gallery/${p.asset}`,
-    capturedAt: p.capturedAt, week: semester ? weekForDate(semester, dateInZone(new Date(p.capturedAt), semester.timezone)) || 0 : 0,
+    capturedAt: null, week: 0,
     saved: false,
-  })), [courseId, demoBatch, semester?.startDate, semester?.endDate, semester?.timezone]);
+  })), [demoBatch]);
   useEffect(() => () => urls.current.forEach(url => URL.revokeObjectURL(url)), []);
 
   // Takes a copy: clearing the input afterwards empties the live FileList.
