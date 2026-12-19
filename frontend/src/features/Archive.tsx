@@ -7,6 +7,7 @@ import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness,
 import { hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
 import { CourseFolderCard } from '../components/CourseFolderCard';
+import { ArchivePullRefresh } from '../components/ArchivePullRefresh';
 import { CourseDetailScreen, WeekDetailHeading, PhotoDateHeading, groupPhotoDates } from '../components/ArchiveDetailUI';
 import detailNext from '../assets/archive-detail/detail-next.svg';
 import semesterIcon from '../assets/archive/semester-triangle.svg';
@@ -25,7 +26,9 @@ export function ArchivePage() {
     const key = p.capturedAt ? dateInZone(new Date(p.capturedAt), semester?.timezone) : '날짜 미확인';
     groups.set(key, [...(groups.get(key) || []), p]);
   }
-  return <div className="page-stack archive-page">
+  return <ArchivePullRefresh refreshing={courses.refreshing || (view === 'gallery' && photos.refreshing)}
+    onRefresh={() => { courses.refresh(); if (view === 'gallery') photos.refresh(); }}>
+    <div className="page-stack archive-page">
     <header className="archive-heading">
       <h1>나의 아카이브</h1>
       {semester && <p><img src={semesterIcon} alt="" width={7.9297} height={7} />{semester.name}</p>}
@@ -53,7 +56,8 @@ export function ArchivePage() {
         </button>)}</div>
       </section>)}
     </div>}
-  </div>;
+    </div>
+  </ArchivePullRefresh>;
 }
 /** "과목별 보기 / 갤러리 보기" pill switch — Figma "아카이브 - 주차별 보기". */
 function ArchiveViewSwitch({ value, onChange }: { value: 'weeks' | 'gallery'; onChange: (v: 'weeks' | 'gallery') => void }) {
