@@ -9,6 +9,7 @@ import clockIcon from '../assets/camera/clock.svg';
 import chevronIcon from '../assets/camera/chevron.svg';
 import shutterRing from '../assets/camera/shutter-ring.svg';
 import shutterButton from '../assets/camera/shutter-button.svg';
+import shutterButtonPressed from '../assets/camera/shutter-button-pressed.svg';
 
 import { weekdays, type Course, type CurrentClass, type Photo, type Week } from '../lib/types';
 
@@ -22,6 +23,7 @@ export function CameraPage() {
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [cameraState, setCameraState] = useState<'idle' | 'ready' | 'denied'>('idle');
+  const [pressed, setPressed] = useState(false);
   const [current, setCurrent] = useState<CurrentClass>();
   const [classError, setClassError] = useState('');
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
@@ -145,6 +147,13 @@ export function CameraPage() {
       void action.run(() => attempt(retry, target));
     }
   }
+  /** Figma "카메라 - 셔터 누를 때": red while held, and while the shot is uploading. */
+  function pressShutter() {
+    setPressed(true);
+    // The button can become disabled while held, so release on the window, not the button.
+    const release = () => { setPressed(false); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
+    window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
+  }
   function shutter() {
     if (cameraState !== 'ready' || !video.current?.videoWidth) { void enableCamera(); return; }
     const canvas = document.createElement('canvas');
@@ -187,9 +196,11 @@ export function CameraPage() {
       <button type="button" className="recent-button" aria-label="최근 촬영 보기" onClick={() => setSheet('recent')}>
         {recent && <img src={imageUrl(recent.thumbnailUrl || recent.imageUrl)} alt="" />}
       </button>
-      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} disabled={!selectedId || action.busy} onClick={shutter}>
+      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || action.busy || undefined} disabled={!selectedId || action.busy} onClick={shutter}
+        onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
         <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />
         <img className="shutter-button" src={shutterButton} alt="" width={65} height={65} />
+        <img className="shutter-button shutter-button--pressed" src={shutterButtonPressed} alt="" width={65} height={65} />
       </button>
       <div className="count" aria-label={`현재 수업에 저장한 사진 ${count}장`}><small>현재 수업</small><strong>{count}장</strong></div>
     </div>

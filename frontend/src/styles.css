@@ -132,9 +132,11 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .shutter { position: relative; width: 73px; height: 73px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
 .shutter img { position: absolute; display: block; }
 .shutter-ring { inset: 0; }
-.shutter-button { top: 4px; left: 4px; transition: transform .12s ease; }
-.shutter:active:not(:disabled) .shutter-button { transform: scale(.94); }
-.shutter:disabled { opacity: .45; }
+.shutter-button { top: 4px; left: 4px; }
+/* Pressed (Figma "카메라 - 셔터 누를 때"): the inner circle turns red; also kept while the shot uploads. */
+.shutter-button--pressed { visibility: hidden; }
+.shutter[data-pressed] .shutter-button--pressed, .shutter:active:not(:disabled) .shutter-button--pressed { visibility: visible; }
+.shutter:disabled:not([aria-busy="true"]) { opacity: .45; }
 .count { justify-self: center; transform: translateX(15.5px); display: flex; flex-direction: column; align-items: center; line-height: 1.42; letter-spacing: .01em; }
 .count small { color: #d2d2d2; font-size: 14px; font-weight: 500; }
 .count strong { font-size: 24px; font-weight: 700; }
