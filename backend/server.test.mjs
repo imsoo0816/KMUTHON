@@ -37,6 +37,19 @@ test('semester, classification, upload retry and archive work together', async (
     updated = await request(`/api/courses/${c.data.id}/weeks/2`); assert.equal(updated.data.contentVersion, 1); assert.equal(updated.data.photos[0].rawText, '판서 내용');
     response = await fetch(`${base}/api/photos/${p.id}`, { method: 'DELETE' }); assert.equal(response.status, 204);
     assert.equal((await request(`/api/photos/${p.id}`)).status, 404);
+    assert.equal((await request(`/api/courses/${c.data.id}/schedules`, 'POST', { weekday: 1, startTime: '15:00', endTime: '16:00' })).status, 201);
+    async function shoot(id, capturedAt, classification = 'automatic', captureSessionId = '') {
+      const f = new FormData(); f.set('file', new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')]), 'photo.png');
+      for (const [k,v] of Object.entries({ semesterId:sem.data.id, source:'camera', classification, capturedAt, clientRequestId:id, courseId:c.data.id, weekNumber:'3', captureSessionId })) f.set(k,v);
+      const res = await fetch(`${base}/api/photos`, { method:'POST', body:f }); assert.equal(res.status, 201); return res.json();
+    }
+    assert.equal((await shoot('morning', at)).sessionPhotoCount, 1);
+    assert.equal((await shoot('afternoon', '2026-09-14T15:10:00+09:00')).sessionPhotoCount, 1);
+    assert.equal((await shoot('manual-1', '2026-09-14T20:00:00+09:00', 'manual', 'session-1')).sessionPhotoCount, 1);
+    assert.equal((await shoot('manual-2', '2026-09-14T20:01:00+09:00', 'manual', 'session-1')).sessionPhotoCount, 2);
+    const morning = await request(`/api/semesters/${sem.data.id}/current-class?at=${encodeURIComponent(at)}`);
+    const afternoon = await request(`/api/semesters/${sem.data.id}/current-class?at=${encodeURIComponent('2026-09-14T15:30:00+09:00')}`);
+    assert.equal(morning.data.sessionPhotoCount, 1); assert.equal(afternoon.data.sessionPhotoCount, 1);
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, { recursive:true, force:true }); }
 });
 
