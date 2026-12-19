@@ -5,6 +5,7 @@ import { get, errorMessage } from './lib/api';
 import type { Semester, Settings } from './lib/types';
 import { Button, ErrorNotice } from './components/ui';
 import { ArchiveTabBar, CameraTabBar } from './components/CameraTabBar';
+import { StatusBar } from './components/StatusBar';
 import { Onboarding, SettingsPage } from './features/Setup';
 import { CameraPage } from './features/Camera';
 import { ArchivePage, CoursePage, WeekPage, PhotosPage } from './features/Archive';
@@ -64,7 +65,7 @@ function App() {
   else screen = <SettingsPage route={route} />;
   return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
     <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' ? 'app-frame--detail' : ''}`}>
-      <div className="status-bar" aria-hidden="true"><span>9:41</span><span className="status-dots">▪ ▪ ▪</span></div>
+      <StatusBar />
       <main className="screen" key={JSON.stringify(route)}>{screen}</main>
       {page === 'camera' && <CameraTabBar onSelect={next => reset({ page: next })} />}
       {tab === 'archive' && page !== 'course' && page !== 'week' && page !== 'photos' && <ArchiveTabBar onSelect={next => reset({ page: next })} />}
