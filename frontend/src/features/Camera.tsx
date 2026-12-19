@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ErrorNotice, Notice, Sheet } from '../components/ui';
-import { get, imageUrl, upload } from '../lib/api';
+import { Button, ErrorNotice, Notice } from '../components/ui';
+import { get, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, msUntilNextClassStart, uploadFailure } from '../lib/capture';
 import { useAction, useResource } from '../lib/hooks';
@@ -24,7 +24,7 @@ const SAVED_NOTICE_MS = 2000;
 function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify, go } = useApp();
+  const { semester, notify } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -37,9 +37,7 @@ export function CameraPage() {
   const [classError, setClassError] = useState('');
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
   const [manual, setManual] = useState<{ courseId: string; week: number; date: string } | null>(null);
-  const [sheet, setSheet] = useState<'select' | 'recent' | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [recent, setRecent] = useState<Photo | null>(null);
+  const [selectingCourse, setSelectingCourse] = useState(false);
   const [manualCount, setManualCount] = useState(0);
   const [retry, setRetry] = useState<Shot | null>(null);
   // The last shot could not be classified; save it once the user picks a course and week.
@@ -84,12 +82,6 @@ export function CameraPage() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshClass]);
-  useEffect(() => {
-    if (!semester) return;
-    let active = true;
-    get<Photo[]>('/semesters/' + semester.id + '/photos').then(p => { if (active) setRecent(p.find(x => x.source === 'camera') || null); }).catch(() => {});
-    return () => { active = false; };
-  }, [semester, revision]);
   useEffect(() => () => { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; }, []);
   async function enableCamera() {
     try {
@@ -104,7 +96,7 @@ export function CameraPage() {
   const selectedId = manual?.courseId || auto?.course.id;
   const selectedWeek = manual?.week || auto?.weekNumber;
   const selectedName = courses.data?.find(c => c.id === selectedId)?.name || auto?.course.name;
-  function openSelection() { setSheet('select'); }
+  function openSelection() { setSelectingCourse(true); }
   function send(shot: Shot, target: Target | null) {
     const form = new FormData();
     form.append('file', shot.file, shot.file.type === 'image/png' ? 'capture.png' : shot.file.type === 'image/webp' ? 'capture.webp' : 'capture.jpg');
@@ -115,7 +107,7 @@ export function CameraPage() {
   }
   function saved(photo: Photo, target: Target | null) {
     const name = courses.data?.find(c => c.id === photo.courseId)?.name || (auto?.course.id === photo.courseId ? auto.course.name : '');
-    setRecent(photo); setRetry(null); setRevision(n => n + 1);
+    setRetry(null);
     if (target?.manual) setManualCount(n => n + 1);
     else void refreshClass();
     // Shown on the camera as the Figma "저장 완료" notice; the app toast covers leaving the tab mid-save.
@@ -174,11 +166,11 @@ export function CameraPage() {
       || selectedWeek || 1;
     applySelection(courseId, week);
   }
-  const closeSheet = useCallback(() => { setSheet(null); setAwaitingSelection(false); }, []);
+  const closeSheet = useCallback(() => { setSelectingCourse(false); setAwaitingSelection(false); }, []);
   function applySelection(courseId: string, week: number) {
     if (!semester) return;
     const target = { courseId, week, manual: true };
-    setManual({ courseId, week, date: localDate(new Date(), semester.timezone) }); setManualCount(0); setSheet(null);
+    setManual({ courseId, week, date: localDate(new Date(), semester.timezone) }); setManualCount(0); setSelectingCourse(false);
     if (awaitingSelection && retry) {
       setAwaitingSelection(false);
       void action.run(() => attempt(retry, target));
@@ -230,9 +222,6 @@ export function CameraPage() {
       {saveStatus && <CameraSaveToast {...saveStatus} />}
     </div>
     <div className="camera-controls">
-      <button type="button" className="recent-button" aria-label="최근 촬영 보기" onClick={() => setSheet('recent')}>
-        {recent && <img src={imageUrl(recent.thumbnailUrl || recent.imageUrl)} alt="" />}
-      </button>
       <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || undefined} disabled={!selectedId || action.busy} onClick={shutter}
         onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
         <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />
@@ -244,10 +233,7 @@ export function CameraPage() {
     <input ref={fileInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => {
       const file = e.target.files?.[0]; if (file && selectedId) void savePhoto(file); e.target.value = '';
     }} />
-    {sheet === 'select' && <CourseSelectSheet courses={courseDetails.data} loading={courses.loading || courseDetails.loading} error={courses.error || courseDetails.error} selectedId={selectedId}
+    {selectingCourse && <CourseSelectSheet courses={courseDetails.data} loading={courses.loading || courseDetails.loading} error={courses.error || courseDetails.error} selectedId={selectedId}
       message={awaitingSelection ? '방금 사진을 저장할 과목을 선택해 주세요.' : undefined} onSelect={chooseCourse} onClose={closeSheet} />}
-    {sheet === 'recent' && <Sheet title="최근 촬영" close={() => setSheet(null)}>
-      {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'week', courseId: recent.courseId, week: recent.weekNumber }); }}>{recent.weekNumber}주차 기록 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
-    </Sheet>}
   </div>;
 }
