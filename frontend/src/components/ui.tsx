@@ -1,3 +1,4 @@
+import { DetailTopBar } from './ArchiveDetail';
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
@@ -7,7 +8,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span className="field-label">{label}</span>{children}</label>;
 }
 export function Heading({ title, subtitle, back }: { title: string; subtitle?: string; back?: () => void }) {
-  return <header className="heading"><div className="heading-line">{back && <button className="back" aria-label="뒤로" onClick={back}>‹</button>}<h1>{title}</h1></div>{subtitle && <p>{subtitle}</p>}</header>;
+  return <header className="heading">{back && <DetailTopBar title={title.replace(/\n/g, ' ')} onBack={back} />}<div className="heading-line"><h1>{title}</h1></div>{subtitle && <p>{subtitle}</p>}</header>;
 }
 export function Segments<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return <div className="segments" role="group">{options.map(o => <button type="button" key={o.value} className={value === o.value ? 'selected' : ''} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;

@@ -165,4 +165,18 @@ describe.skipIf(!available)('실제 백엔드 연동', () => {
     expect(archive.find(c => c.id === courseId)?.photoCount).toBe(3);
     await expect(api.remove(`/courses/${courseId}`)).rejects.toMatchObject({ code: 'COURSE_HAS_PHOTOS' });
   });
+
+  it('연속 촬영 업로드는 각각 저장되고 같은 요청의 재시도는 중복되지 않는다', async () => {
+    const fields = { classification: 'automatic', capturedAt: at, courseId, weekNumber: '3' };
+    const [first, second] = await Promise.all([
+      api.upload<{ id: string }>(photoForm({ ...fields, clientRequestId: 'burst-1' })),
+      api.upload<{ id: string }>(photoForm({ ...fields, clientRequestId: 'burst-2' })),
+    ]);
+    expect(first.id).not.toBe(second.id);
+    const retry = await api.upload<{ id: string }>(photoForm({ ...fields, clientRequestId: 'burst-1' }));
+    expect(retry.id).toBe(first.id);
+    const photos = await api.get<{ id: string }[]>(`/semesters/${semesterId}/photos?courseId=${courseId}`);
+    expect(photos.filter(p => p.id === first.id || p.id === second.id)).toHaveLength(2);
+  });
+
 });

@@ -19,12 +19,12 @@ it('omits the simulated status bar in every device layout', async () => {
   }
 });
 
-it('keeps one desktop status bar and never draws over the home wallpaper', async () => {
+it('omits the simulated status bar in desktop previews', async () => {
   vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
   const { AppFrame } = await import('./AppFrame');
   for (const variant of variants) {
     const html = renderToStaticMarkup(<AppFrame variant={variant}><main /></AppFrame>);
     expect(html).toContain('data-display="preview"');
-    expect(html.match(/class="status-bar"/g) ?? []).toHaveLength(variant === 'home' ? 0 : 1);
+    expect(html).not.toMatch(/status-bar|status-island|9:41/);
   }
 });

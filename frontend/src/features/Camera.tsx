@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ErrorNotice, Notice, Sheet } from '../components/ui';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Button, ErrorNotice, Notice } from '../components/ui';
 import { get, imageUrl, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, msUntilNextClassStart, uploadFailure } from '../lib/capture';
@@ -24,7 +24,7 @@ const SAVED_NOTICE_MS = 2000;
 function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify, go } = useApp();
+  const { semester, notify } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -37,11 +37,25 @@ export function CameraPage() {
   const [classError, setClassError] = useState('');
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
   const [manual, setManual] = useState<{ courseId: string; week: number; date: string } | null>(null);
-  const [sheet, setSheet] = useState<'select' | 'recent' | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [recent, setRecent] = useState<Photo | null>(null);
+  const [sheet, setSheet] = useState<'select' | null>(null);
+  const [thumbnail, setThumbnail] = useState('');
+  const localImage = useRef('');
+  const cameraArea = useRef<HTMLDivElement>(null);
+  const thumbnailArea = useRef<HTMLDivElement>(null);
+  const capturing = useRef(false);
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ url: string; from: DOMRect; to: DOMRect; id: string } | null>(null);
+  const [captureMessage, setCaptureMessage] = useState(false);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const messageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const audio = useRef<AudioContext | null>(null);
+  const [muted, setMuted] = useState(() => localStorage.getItem('catchup-shutter-muted') !== 'false');
+  const [failures, setFailures] = useState<{ shot: Shot; target: Target | null; message: string; select: boolean }[]>([]);
+  const [retrying, setRetrying] = useState<string[]>([]);
+  const inFlight = useRef(new Set<string>());
+  const [selectionShot, setSelectionShot] = useState<Shot | null>(null);
+  useEffect(() => () => { clearTimeout(feedbackTimer.current); clearTimeout(messageTimer.current); if (localImage.current) URL.revokeObjectURL(localImage.current); void audio.current?.close(); }, []);
   const [manualCount, setManualCount] = useState(0);
-  const [retry, setRetry] = useState<Shot | null>(null);
   // The last shot could not be classified; save it once the user picks a course and week.
   const [awaitingSelection, setAwaitingSelection] = useState(false);
   const action = useAction();
@@ -87,9 +101,9 @@ export function CameraPage() {
   useEffect(() => {
     if (!semester) return;
     let active = true;
-    get<Photo[]>('/semesters/' + semester.id + '/photos').then(p => { if (active) setRecent(p.find(x => x.source === 'camera') || null); }).catch(() => {});
+    get<Photo[]>('/semesters/' + semester.id + '/photos').then(p => { const recent = p.find(x => x.source === 'camera'); if (active && recent && !localImage.current) setThumbnail(imageUrl(recent.thumbnailUrl || recent.imageUrl)); }).catch(() => {});
     return () => { active = false; };
-  }, [semester, revision]);
+  }, [semester]);
   useEffect(() => () => { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; }, []);
   async function enableCamera() {
     try {
@@ -115,7 +129,7 @@ export function CameraPage() {
   }
   function saved(photo: Photo, target: Target | null) {
     const name = courses.data?.find(c => c.id === photo.courseId)?.name || (auto?.course.id === photo.courseId ? auto.course.name : '');
-    setRecent(photo); setRetry(null); setRevision(n => n + 1);
+
     if (target?.manual) setManualCount(n => n + 1);
     else void refreshClass();
     // Shown on the camera as the Figma "저장 완료" notice; the app toast covers leaving the tab mid-save.
@@ -126,42 +140,41 @@ export function CameraPage() {
     clearTimeout(statusTimer.current); setSaveStatus(next);
     if (hideAfterMs) statusTimer.current = setTimeout(() => setSaveStatus(null), hideAfterMs);
   }
-  /** Upload one shot and turn each failure into the matching next step (spec §4.3, §8.5). */
+  /** Each upload is independent; retry uses the same request id to avoid duplicate saves. */
   async function attempt(shot: Shot, target: Target | null): Promise<void> {
-    // Without a target the server places the shot by its capture time, so the class is not known yet.
-    const name = target ? courses.data?.find(c => c.id === target.courseId)?.name || (auto?.course.id === target.courseId ? auto.course.name : '') : '';
+    if (inFlight.current.has(shot.id)) return;
+    inFlight.current.add(shot.id); setRetrying(ids => [...ids, shot.id]);
+    const name = target ? courses.data?.find(c => c.id === target.courseId)?.name || '' : '';
     showStatus({ kind: 'saving', label: target ? classLabel(name, target.week) : '' });
-    try { saved(await send(shot, target), target); }
-    catch (e) {
+    try {
+      let photo: Photo;
+      try { photo = await send(shot, target); }
+      catch (e) {
+        if (uploadFailure(e) === 'reclassify' && target && !target.manual) {
+          void refreshClass();
+          photo = await send(shot, null);
+        } else throw e;
+      }
+      setFailures(items => items.filter(item => item.shot.id !== shot.id));
+      saved(photo, target);
+    } catch (e) {
       showStatus(null);
       const kind = uploadFailure(e);
-      if (kind === 'reclassify' && target && !target.manual) {
-        // The class changed since the screen was loaded: save where the capture time belongs.
-        void refreshClass();
-        return attempt(shot, null);
-      }
-      if (kind === 'select') {
-        void refreshClass(); setManual(null); setAwaitingSelection(true); openSelection();
-        throw new Error(NEEDS_SELECTION_MESSAGE);
-      }
-      if (kind === 'discard') { setRetry(null); throw new Error(e instanceof Error && e.message ? e.message : DISCARD_MESSAGE); }
-      throw e; // network/server error: the retry button resends the same shot
-    }
+      const select = kind === 'select';
+      if (select) void refreshClass();
+      const message = select ? NEEDS_SELECTION_MESSAGE : kind === 'discard' ? DISCARD_MESSAGE : (e instanceof Error ? e.message : '저장하지 못했어요.');
+      setFailures(items => [...items.filter(item => item.shot.id !== shot.id), { shot, target, message, select }]);
+    } finally { inFlight.current.delete(shot.id); setRetrying(ids => ids.filter(id => id !== shot.id)); }
   }
-  async function savePhoto(file: Blob, id: string = createId(), at = new Date().toISOString()) {
+  function savePhoto(file: Blob, id: string = createId(), at = new Date().toISOString()) {
     if (!semester) return;
     const shot = { file, id, at };
     if (manual && manual.date !== localDate(new Date(at), semester.timezone)) {
-      // The day changed: the manual selection no longer applies.
-      setManual(null); setRetry(shot); setAwaitingSelection(true); void refreshClass(); openSelection();
-      action.setError(NEEDS_SELECTION_MESSAGE);
-      return;
+      setManual(null); setFailures(items => [...items, { shot, target: null, message: NEEDS_SELECTION_MESSAGE, select: true }]);
+      void refreshClass(); return;
     }
     if (!selectedId || !selectedWeek) return;
-    await action.run(async () => {
-      setRetry(shot);
-      await attempt(shot, { courseId: selectedId, week: selectedWeek, manual: !!manual });
-    });
+    void attempt(shot, { courseId: selectedId, week: selectedWeek, manual: !!manual });
   }
   /**
    * The Figma course sheet has no week picker: a course is saved to this week of the semester.
@@ -174,14 +187,14 @@ export function CameraPage() {
       || selectedWeek || 1;
     applySelection(courseId, week);
   }
-  const closeSheet = useCallback(() => { setSheet(null); setAwaitingSelection(false); }, []);
+  const closeSheet = useCallback(() => { setSheet(null); setAwaitingSelection(false); setSelectionShot(null); }, []);
   function applySelection(courseId: string, week: number) {
     if (!semester) return;
     const target = { courseId, week, manual: true };
     setManual({ courseId, week, date: localDate(new Date(), semester.timezone) }); setManualCount(0); setSheet(null);
-    if (awaitingSelection && retry) {
-      setAwaitingSelection(false);
-      void action.run(() => attempt(retry, target));
+    if (awaitingSelection && selectionShot) {
+      setAwaitingSelection(false); setSelectionShot(null);
+      void attempt(selectionShot, target);
     }
   }
   /** Figma "카메라 - 셔터 누를 때": red while held. While the shot uploads the shutter is gray again ("카메라 - 저장 중"). */
@@ -191,12 +204,43 @@ export function CameraPage() {
     const release = () => { setPressed(false); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
     window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
   }
+  function prepareSound() {
+    if (muted) return;
+    try { audio.current ||= new AudioContext(); void audio.current.resume().catch(() => {}); } catch { /* audio is optional */ }
+  }
+  function playSound() {
+    try {
+      const ctx = audio.current; if (muted || !ctx || ctx.state !== 'running') return;
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.type = 'square'; osc.frequency.setValueAtTime(900, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + .055);
+      gain.gain.setValueAtTime(.035, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .06);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + .06);
+    } catch { /* capture must continue even if sound is unavailable */ }
+  }
   function shutter() {
+    if (capturing.current) return;
     if (cameraState !== 'ready' || !video.current?.videoWidth) { void enableCamera(); return; }
-    const canvas = document.createElement('canvas');
-    canvas.width = video.current.videoWidth; canvas.height = video.current.videoHeight;
-    canvas.getContext('2d')?.drawImage(video.current, 0, 0);
-    canvas.toBlob(blob => { if (blob) void savePhoto(blob); else action.setError('촬영하지 못했어요. 다시 시도해 주세요.'); }, 'image/jpeg', 0.92);
+    capturing.current = true; setCaptureBusy(true); prepareSound();
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.current.videoWidth; canvas.height = video.current.videoHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('camera');
+      context.drawImage(video.current, 0, 0);
+      canvas.toBlob(blob => {
+        capturing.current = false; setCaptureBusy(false);
+        if (!blob) { action.setError('촬영하지 못했어요. 다시 시도해 주세요.'); return; }
+        action.setError(''); playSound();
+        const url = URL.createObjectURL(blob);
+        if (localImage.current) URL.revokeObjectURL(localImage.current);
+        localImage.current = url; setThumbnail(url);
+        const from = cameraArea.current?.getBoundingClientRect(); const to = thumbnailArea.current?.getBoundingClientRect();
+        if (from && to) { setFeedback({ url, from, to, id: createId() }); clearTimeout(feedbackTimer.current); feedbackTimer.current = setTimeout(() => setFeedback(null), 350); }
+        setCaptureMessage(true); clearTimeout(messageTimer.current); messageTimer.current = setTimeout(() => setCaptureMessage(false), 1000);
+        savePhoto(blob);
+      }, 'image/jpeg', 0.92);
+    } catch { capturing.current = false; setCaptureBusy(false); action.setError('촬영하지 못했어요. 다시 시도해 주세요.'); }
   }
   if (!semester) return <Notice>먼저 학기와 시간표를 등록해 주세요.</Notice>;
   const count = manual ? manualCount : auto?.sessionPhotoCount || 0;
@@ -214,26 +258,34 @@ export function CameraPage() {
         <span>{selectedId ? '변경' : '선택'}<img src={chevronIcon} alt="" width={7} height={4} /></span>
       </button>
     </section>
-    <div className="camera-preview">
+    <div ref={cameraArea} className="camera-preview">
+      {feedback && <div key={feedback.id} className="capture-flash" />}
+      {captureMessage && <div className="capture-complete" role="status">촬영 완료 ✓</div>}
       <video ref={video} autoPlay muted playsInline className={cameraState === 'ready' ? 'live-video' : 'hidden'} />
       {cameraState !== 'ready' && <div className="camera-placeholder">
         {cameraState === 'denied'
           ? <><strong>카메라 권한이 필요해요.</strong><span>브라우저 설정에서 카메라 접근을 허용해 주세요.</span><Button variant="secondary" onClick={() => void enableCamera()}>다시 허용</Button></>
           : <><span>판서를 화면 안에 맞춰 촬영해요.</span><Button variant="secondary" onClick={() => void enableCamera()}>카메라 켜기</Button></>}
-        <button type="button" className="text-link camera-file" disabled={!selectedId || action.busy} onClick={() => fileInput.current?.click()}>기기 카메라로 촬영하기</button>
+        <button type="button" className="text-link camera-file" disabled={!selectedId || captureBusy} onClick={() => fileInput.current?.click()}>기기 카메라로 촬영하기</button>
       </div>}
       <div className="camera-overlay">
         <ErrorNotice message={classError || action.error} />
         {!selectedId && !classError && <p className="camera-hint">촬영하기 전에 저장할 과목을 선택해 주세요.</p>}
-        {retry && !action.busy && <Button variant="secondary" className="camera-retry" onClick={() => void savePhoto(retry.file, retry.id, retry.at)}>저장 다시 시도</Button>}
+        {failures.map(item => <div className="camera-failure" key={item.shot.id} role="alert">
+          <span>저장 실패: {item.message}</span>
+          <Button variant="secondary" className="camera-retry" disabled={retrying.includes(item.shot.id)} onClick={() => {
+            if (item.select) { setSelectionShot(item.shot); setAwaitingSelection(true); openSelection(); }
+            else void attempt(item.shot, item.target);
+          }}>{item.select ? '과목 선택 후 저장' : '저장 다시 시도'}</Button>
+        </div>)}
       </div>
-      {saveStatus && <CameraSaveToast {...saveStatus} />}
+      {retrying.length > 0 ? <CameraSaveToast kind="saving" label={`${retrying.length}장 저장 중`} /> : saveStatus && <CameraSaveToast {...saveStatus} />}
     </div>
     <div className="camera-controls">
-      <button type="button" className="recent-button" aria-label="최근 촬영 보기" onClick={() => setSheet('recent')}>
-        {recent && <img src={imageUrl(recent.thumbnailUrl || recent.imageUrl)} alt="" />}
-      </button>
-      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || undefined} disabled={!selectedId || action.busy} onClick={shutter}
+      <div ref={thumbnailArea} className="recent-button" aria-label="최근 촬영한 사진">
+        {thumbnail && <img src={thumbnail} alt="최근 촬영한 사진" />}
+      </div>
+      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={captureBusy} data-pressed={pressed || undefined} disabled={!selectedId || captureBusy} onClick={shutter}
         onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
         <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />
         <img className="shutter-button" src={shutterButton} alt="" width={65} height={65} />
@@ -241,13 +293,12 @@ export function CameraPage() {
       </button>
       <div className="count" aria-label={`현재 수업에 저장한 사진 ${count}장`}><small>현재 수업</small><strong>{count}장</strong></div>
     </div>
+    <button type="button" className="camera-sound" aria-pressed={!muted} onClick={() => setMuted(value => { localStorage.setItem('catchup-shutter-muted', String(!value)); return !value; })}>셔터음 {muted ? '끔' : '켬'}</button>
+    {feedback && <img key={feedback.id} className="capture-flight" src={feedback.url} alt="" style={{ left: feedback.from.left, top: feedback.from.top, width: feedback.from.width, height: feedback.from.height, '--flight-x': `${feedback.to.left - feedback.from.left}px`, '--flight-y': `${feedback.to.top - feedback.from.top}px`, '--flight-scale-x': feedback.to.width / feedback.from.width, '--flight-scale-y': feedback.to.height / feedback.from.height } as CSSProperties} />}
     <input ref={fileInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => {
       const file = e.target.files?.[0]; if (file && selectedId) void savePhoto(file); e.target.value = '';
     }} />
     {sheet === 'select' && <CourseSelectSheet courses={courseDetails.data} loading={courses.loading || courseDetails.loading} error={courses.error || courseDetails.error} selectedId={selectedId}
       message={awaitingSelection ? '방금 사진을 저장할 과목을 선택해 주세요.' : undefined} onSelect={chooseCourse} onClose={closeSheet} />}
-    {sheet === 'recent' && <Sheet title="최근 촬영" close={() => setSheet(null)}>
-      {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'week', courseId: recent.courseId, week: recent.weekNumber }); }}>{recent.weekNumber}주차 기록 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
-    </Sheet>}
   </div>;
 }

@@ -38,18 +38,6 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   position: relative;
   overflow: hidden;
 }
-/* iPhone 17 Pro status bar — Figma "Status Bar - iPhone" (402 × 62). */
-.status-bar { position: relative; flex: 0 0 62px; height: 62px; color: #000; }
-.app-frame--camera .status-bar { color: #fff; }
-.status-time { position: absolute; left: 10px; top: 21.5px; width: 128.5px; font-family: "SF Pro", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Pretendard Variable", sans-serif; font-size: 17.67px; font-weight: 590; line-height: 22px; text-align: center; }
-.status-island { position: absolute; left: 138.5px; top: 14.08px; width: 125px; height: 37px; border-radius: 100px; background: #000; }
-.status-levels { position: absolute; left: 263.5px; top: 25px; width: 138.5px; height: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; padding-right: 10px; }
-.status-cell { display: flex; align-items: flex-end; gap: 2.333px; padding-top: 1.333px; }
-.status-cell i { width: 3.333px; border-radius: 4px; background: currentColor; }
-.status-cell i:nth-child(1) { height: 6.333px; } .status-cell i:nth-child(2) { height: 8.67px; } .status-cell i:nth-child(3) { height: 11px; } .status-cell i:nth-child(4) { height: 13.667px; }
-.status-icon { flex-shrink: 0; background: currentColor; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.status-wifi { width: 19.333px; height: 14.333px; }
-.status-battery { width: 29.333px; height: 13.667px; }
 .screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 0 24px 24px; }
 .page-stack { display: flex; flex-direction: column; gap: 14px; }
 .fill { min-height: 100%; }
@@ -133,7 +121,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .camera-placeholder .button { min-height: 38px; width: auto; color: #fff; border-color: #6a6a6a; }
 .live-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hidden { display: none; }
-.camera-overlay { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.camera-overlay { position: absolute; top: 10px; left: 10px; right: 10px; max-height: 70%; overflow-y: auto; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .camera-overlay > * { pointer-events: auto; }
 .camera-overlay .error { width: 100%; }
 .camera-hint { padding: 8px 12px; border-radius: 8px; background: #000000a6; color: #fff; text-align: center; font-size: 12px; }
@@ -583,13 +571,13 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
   padding-top: env(safe-area-inset-top, 0px);
   background: linear-gradient(110deg, #c5bfbd, #d4cbc6 48%, #bbb6b5);
 }
-[data-display="device"] .home {
+ .home {
   /* Clip the baked-in clock and island inside the safe area, even in full screen. */
   --home-crop: calc(62 * var(--u));
   width: min(100%, 140dvh);
   align-self: center;
 }
-[data-display="device"] .home::before {
+.home::before {
   top: calc(-1 * var(--home-crop));
   min-height: calc(710 * var(--u));
   background: none;
@@ -614,3 +602,23 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .home-widget-rule { top: calc(114.2 * var(--u)); height: 1px; background: rgb(255 255 255 / .32); }
 .home-widget-action { top: calc(136.25 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.4; }
 .home-widget-camera { position: absolute; left: calc(119.1 * var(--u)); top: calc(124 * var(--u)); width: calc(41.6 * var(--u)); height: calc(41.6 * var(--u)); pointer-events: none; }
+
+/* Capture feedback overlays never intercept the camera controls. */
+.capture-flash { position: absolute; inset: 0; z-index: 4; background: white; pointer-events: none; animation: capture-flash 140ms ease-out forwards; }
+@keyframes capture-flash { from { opacity: .9; } to { opacity: 0; } }
+.capture-complete { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 20px; background: #000b; color: white; white-space: nowrap; pointer-events: none; }
+.capture-flight { position: fixed; z-index: 30; object-fit: cover; transform-origin: top left; pointer-events: none; animation: capture-flight 300ms ease-in forwards; }
+@keyframes capture-flight { to { transform: translate(var(--flight-x), var(--flight-y)) scale(var(--flight-scale-x), var(--flight-scale-y)); border-radius: 5px; } }
+.camera-failure { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 8px; background: #000d; color: white; font-size: 12px; }
+.camera-sound { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; border-radius: 6px; padding: 5px 8px; background: #0009; color: white; font-size: 11px; }
+.shutter { transition: transform 120ms ease; }
+.shutter[data-pressed] { transform: scale(.9); }
+.export-sheet--draggable { transition: height 200ms ease; }
+.export-sheet--draggable.is-dragging { transition: none; }
+.export-sheet--draggable .export-sheet-handle { touch-action: none; cursor: grab; }
+.export-sheet--draggable.is-dragging .export-sheet-handle { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .capture-flight { animation: none; display: none; }
+  .capture-flash { animation-duration: 1ms; }
+  .shutter, .export-sheet--draggable { transition: none; }
+}
