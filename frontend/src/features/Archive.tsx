@@ -7,6 +7,8 @@ import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness,
 import { hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
 import { CourseFolderCard } from '../components/CourseFolderCard';
+import { CourseDetailScreen, WeekDetailHeading, PhotoDateHeading, groupPhotoDates } from '../components/ArchiveDetailUI';
+import detailNext from '../assets/archive-detail/detail-next.svg';
 import semesterIcon from '../assets/archive/semester-triangle.svg';
 import filterIcon from '../assets/archive/filter-triangle.svg';
 import { weekdays, type ArchiveCourse, type CourseDetail, type ExportMethod, type MaterialType, type Photo, type Purpose, type Week, type WeekDetail } from '../lib/types';
@@ -61,28 +63,19 @@ function ArchiveViewSwitch({ value, onChange }: { value: 'weeks' | 'gallery'; on
   </div>;
 }
 export function CoursePage({ courseId }: { courseId: string }) {
-  const { go, back } = useApp();
-  const data = useResource(async () => {
-    const [course, weeks] = await Promise.all([get<CourseDetail>('/courses/' + courseId), get<Week[]>('/courses/' + courseId + '/weeks')]);
-    return { course, weeks };
-  }, [courseId]);
-  return <div className="page-stack">
-    <Heading title={data.data?.course.name || '과목 상세'} back={back} subtitle={data.data?.course.schedules.map(s => `${weekdays[s.weekday - 1]} ${s.startTime}–${s.endTime}`).join(' / ')} />
-    <ErrorNotice message={data.error} />
-    <Button variant="secondary" onClick={() => go({ page: 'import', courseId })}>+ 기존 사진 추가</Button>
-    <h3 className="section-label">주차별 기록 · 최신순</h3>
-    {data.loading && <p className="muted">불러오는 중이에요.</p>}
-    {[...(data.data?.weeks || [])].sort((a, b) => Number(b.photoCount > 0) - Number(a.photoCount > 0) || (a.photoCount && b.photoCount ? b.weekNumber - a.weekNumber : a.weekNumber - b.weekNumber)).map(w => <Row key={w.weekNumber} title={`📁  ${w.weekNumber}주차`} subtitle={`${shortDate(w.weekStartDate)}–${shortDate(w.weekEndDate)} · ${w.photoCount ? `사진 ${w.photoCount}장` : '기록 없음'}${w.summaryStatus === 'completed' ? ' · 요약 완료' : ''}`} onClick={() => go({ page: 'week', courseId, week: w.weekNumber })} />)}
-  </div>;
+  return <CourseDetailScreen courseId={courseId} />;
 }
-function PhotoStrip({ detail, onPhoto, all }: { detail: WeekDetail; onPhoto: (p: Photo) => void; all: () => void }) {
+function PhotoStrip({ detail, onPhoto, all, timezone }: { detail: WeekDetail; onPhoto: (p: Photo) => void; all: () => void; timezone?: string }) {
   return <section className="page-stack compact">
-    <div className="split"><strong>원본 사진 {detail.photoCount}장</strong><button className="text-link" onClick={all}>전체 보기 ›</button></div>
-    {detail.photos.length ? <div className="photo-strip">{detail.photos.map((p, i) => <div key={p.id}><PhotoTile src={imageUrl(p.imageUrl)} label={photoLabel(i)} onClick={() => onPhoto(p)} /><small>{photoTime(p.capturedAt)}</small></div>)}</div> : <Empty>이 주차에는 사진이 없어요.</Empty>}
+    <div className="split"><strong>원본 사진 {detail.photoCount}장</strong><button className="text-link detail-view-all" onClick={all}>전체 보기 <img src={detailNext} alt="" /></button></div>
+    {detail.photos.length ? <div className="detail-photo-strip">{detail.photos.map((p, i) => <div key={p.id}>
+      <PhotoTile src={imageUrl(p.thumbnailUrl || p.imageUrl)} label={photoLabel(i)} onClick={() => onPhoto(p)} />
+      <small>{p.capturedAt ? shortDate(dateInZone(new Date(p.capturedAt), timezone)) : '날짜 미확인'}</small>
+    </div>)}</div> : <Empty>이 주차에는 사진이 없어요.</Empty>}
   </section>;
 }
 export function WeekPage({ courseId, week }: { courseId: string; week: number }) {
-  const { go, back } = useApp();
+  const { go, back, semester } = useApp();
   // Poll while OCR runs so results appear without leaving the page (spec §7.4).
   const detail = useResource(() => get<WeekDetail>(`/courses/${courseId}/weeks/${week}`), [courseId, week], { pollWhile: hasRunningAnalysis });
   const [tab, setTab] = useState<MaterialType>('full_text');
@@ -91,20 +84,23 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
   const action = useAction();
   const d = detail.data;
   const openPhoto = (p: Photo) => go({ page: 'photo', photoId: p.id, courseId, week });
-  return <div className="page-stack">
-    <Heading title={`${week}주차 수업 기록`} back={back} subtitle={d && `${d.courseName} · ${shortDate(d.weekStartDate)}–${shortDate(d.weekEndDate)} · 사진 ${d.photoCount}장`} />
+  return <div className="archive-detail-page week-detail-page page-stack">
+    <WeekDetailHeading week={week} detail={d} back={back} timezone={semester?.timezone} />
     <ErrorNotice message={detail.error || action.error} />
     {detail.loading && <p className="muted">불러오는 중이에요.</p>}
     {d && <>
-      <PhotoStrip detail={d} onPhoto={openPhoto} all={() => go({ page: 'photos', courseId, week })} />
-      <Segments value={tab} onChange={setTab} options={[{ value: 'full_text', label: '전체 텍스트' }, { value: 'summary', label: '통합 요약' }]} />
+      <PhotoStrip detail={d} onPhoto={openPhoto} timezone={semester?.timezone} all={() => go({ page: 'photos', courseId, week })} />
+      <Segments value={tab} onChange={setTab} options={[{ value: 'full_text', label: '원본 텍스트' }, { value: 'summary', label: '요약본' }]} />
       {tab === 'full_text' ? <>
         {!d.photos.length && <Empty>사진을 추가하면 추출 텍스트를 볼 수 있어요.</Empty>}
-        {d.photos.map((p, i) => <article className="text-block" key={p.id}>
-          <button className="text-link strong" onClick={() => openPhoto(p)}>{photoLabel(i)} · {photoTime(p.capturedAt)} · 원본 확인 ›</button>
-          <p className="prewrap">{p.rawText || (p.analysisStatus === 'processing' ? '분석 중이에요.' : p.analysisStatus === 'failed' ? '분석에 실패했어요.' : '아직 분석된 텍스트가 없어요.')}</p>
-          {p.analysisStatus !== 'completed' && p.analysisStatus !== 'processing' && <Button variant="ghost" disabled={action.busy} onClick={() => void action.run(async () => { await post('/photos/' + p.id + '/analysis/retry'); detail.refresh(); })}>분석 재시도</Button>}
-        </article>)}
+        {groupPhotoDates(d.photos, semester?.timezone).map(([day, photos]) => <section className="page-stack compact" key={day}>
+          <PhotoDateHeading day={day} />
+          {photos.map(p => <article className="text-block detail-text-card" key={p.id}>
+            <button className="text-link strong" onClick={() => openPhoto(p)}>{photoLabel(d.photos.indexOf(p))} · 원본 확인 ›</button>
+            <p className="prewrap">{p.rawText || (p.analysisStatus === 'processing' ? '분석 중이에요.' : p.analysisStatus === 'failed' ? '분석에 실패했어요.' : '아직 분석된 텍스트가 없어요.')}</p>
+            {p.analysisStatus !== 'completed' && p.analysisStatus !== 'processing' && <Button variant="ghost" disabled={action.busy} onClick={() => void action.run(async () => { await post('/photos/' + p.id + '/analysis/retry'); detail.refresh(); })}>분석 재시도</Button>}
+          </article>)}
+        </section>)}
         {!!d.photos.length && <><Notice>OCR 결과는 원본과 다를 수 있어요.</Notice><Button variant="secondary" onClick={() => setEditing(true)}>텍스트 수정</Button></>}
       </> : <>
         {d.summary.status === 'stale' && <Notice>새 자료가 추가됐어요. 요약을 갱신해 주세요.</Notice>}
