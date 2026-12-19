@@ -120,7 +120,7 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
   // Poll while OCR runs so results appear without leaving the page (spec §7.4).
   const detail = useResource(() => get<WeekDetail>(`/courses/${courseId}/weeks/${week}`), [courseId, week], { pollWhile: hasRunningAnalysis });
   const course = useResource(() => get<CourseDetail>('/courses/' + courseId), [courseId]);
-  const [tab, setTab] = useState<MaterialType>('full_text');
+  const [tab, setTab] = useState<MaterialType>('summary');
   const [exportOpen, setExportOpen] = useState(false);
   const closeExport = useCallback(() => setExportOpen(false), []);
   const action = useAction();
