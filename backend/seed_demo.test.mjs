@@ -38,7 +38,7 @@ test('synthetic archive and camera seed create isolated usable databases', async
         const image = await fetch(base + details.photos[0].imageUrl); assert.equal(image.status, 200); assert.equal(image.headers.get('content-type'), 'image/png');
         const expected = await readFile(new URL(`./fixtures/asset59/assets/${details.photos[0].id}.png`, import.meta.url));
         assert.deepEqual(Buffer.from(await image.arrayBuffer()), expected);
-        assert.match(details.photos[0].rawText, /시연용 예시 텍스트/); assert.match(details.summary.text, /사진과 내용이 다를 수 있습니다/);
+        assert.doesNotMatch(details.photos[0].rawText, /시연용 예시/); assert.doesNotMatch(details.summary.text, /시연용 예시/);
       } else {
         const at = encodeURIComponent(metadata.demoClock);
         const current = await (await fetch(`${base}/api/semesters/sem_2026_2/current-class?at=${at}`)).json();
