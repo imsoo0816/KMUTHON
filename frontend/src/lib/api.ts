@@ -1,4 +1,4 @@
-const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const base = __API_SAME_ORIGIN__ ? '' : (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(message: string, public code: string, public status: number) { super(message); }

@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://catchup-demo-production-e82f2f0d.up.railway.app/api/:path*" }
+  ]
+}
