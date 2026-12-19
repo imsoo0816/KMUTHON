@@ -422,9 +422,11 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .export-sheet-body > .export-preview { flex: none; min-height: 174px; overflow: hidden; resize: none; white-space: pre-wrap; }
 /* Thin rounded gray scrollbar on the sheet, shown only while scrolling (Chrome/Safari draw it with ::-webkit-scrollbar). */
 .export-sheet-body { scrollbar-width: auto; scrollbar-color: auto; }
-.export-sheet-body::-webkit-scrollbar { display: block; width: 10px; height: 0; }
+/* The scrollbar sits inside the right padding (`--sb` = its width), so the content keeps equal 28px margins on both sides. */
+.export-sheet-body { padding-right: max(0px, calc(28px - var(--sb, 0px))); }
+.export-sheet-body::-webkit-scrollbar { display: block; width: 13px; height: 0; }
 .export-sheet-body::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
-.export-sheet-body::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 10px; background: transparent; background-clip: padding-box; }
+.export-sheet-body::-webkit-scrollbar-thumb { border: solid transparent; border-width: 3px 6px 3px 3px; border-radius: 10px; background: transparent; background-clip: padding-box; }
 .export-sheet-body.is-scrolling::-webkit-scrollbar-thumb { background-color: #b5b5b5; }
 @supports (-moz-appearance: none) {
   .export-sheet-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
