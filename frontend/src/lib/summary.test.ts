@@ -15,3 +15,11 @@ describe('통합 요약 생성 가능 조건', () => {
     expect(summaryAvailability(week({ completed: 1, failed: 1, pending: 1 }, 3)).reason).toContain('2장');
   });
 });
+
+it('removes only the old demo banner from displayed and exported summaries', async () => {
+  const { displaySummary } = await import('./summary');
+  expect(displaySummary('[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]\n핵심 개념\n페르마의 소정리')).toBe('핵심 개념\n페르마의 소정리');
+  expect(displaySummary('[시연용 가상 요약] 실제 AI가 생성한 요약이 아닙니다.\n\n핵심 내용')).toBe('핵심 내용');
+  expect(displaySummary('일반 요약\n[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]')).toBe('일반 요약\n[시연용 예시 요약: 사진과 내용이 다를 수 있습니다]');
+  expect(displaySummary(null)).toBeNull();
+});
