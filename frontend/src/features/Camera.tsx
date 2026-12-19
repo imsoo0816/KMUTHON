@@ -247,7 +247,7 @@ export function CameraPage() {
     {sheet === 'select' && <CourseSelectSheet courses={courseDetails.data} loading={courses.loading || courseDetails.loading} error={courses.error || courseDetails.error} selectedId={selectedId}
       message={awaitingSelection ? '방금 사진을 저장할 과목을 선택해 주세요.' : undefined} onSelect={chooseCourse} onClose={closeSheet} />}
     {sheet === 'recent' && <Sheet title="최근 촬영" close={() => setSheet(null)}>
-      {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'photo', photoId: recent.id, courseId: recent.courseId, week: recent.weekNumber }); }}>사진 상세 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
+      {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'week', courseId: recent.courseId, week: recent.weekNumber }); }}>{recent.weekNumber}주차 기록 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
     </Sheet>}
   </div>;
 }

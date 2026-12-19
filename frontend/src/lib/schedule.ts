@@ -18,3 +18,18 @@ export function scheduleSummary(schedules: Pick<Schedule, 'weekday' | 'startTime
     .map(([time, days]) => `${[...new Set(days)].sort((a, b) => a - b).map(d => shortWeekdays[d - 1]).join(', ')} | ${time}`)
     .join(' · ');
 }
+
+/**
+ * Class days inside one week, for the date chips on the course and week pages.
+ * `start`/`end` are the week's ISO dates (already clamped to the semester by the API).
+ */
+export function classDatesInWeek(schedules: Pick<Schedule, 'weekday'>[], start: string, end: string) {
+  const days = new Set(schedules.map(s => s.weekday));
+  const result: string[] = [];
+  const last = Date.parse(end + 'T00:00:00Z');
+  for (let t = Date.parse(start + 'T00:00:00Z'); Number.isFinite(t) && t <= last; t += 86400000) {
+    const date = new Date(t);
+    if (days.has(((date.getUTCDay() + 6) % 7) + 1)) result.push(date.toISOString().slice(0, 10));
+  }
+  return result;
+}

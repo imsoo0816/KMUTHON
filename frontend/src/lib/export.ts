@@ -76,7 +76,7 @@ export function exportReadiness(week: WeekDetail, material: MaterialType): Readi
     }
     return { ready: true, missing: week.photos.length - done, stale: false };
   }
-  if (!week.summary.text) return { ready: false, reason: '통합 요약을 먼저 생성해 주세요.' };
+  if (!week.summary.text) return { ready: false, reason: '아직 주차 요약본이 없어요. 원본 텍스트를 내보내거나, 주차 화면의 \'주차 요약본\' 탭에서 요약본을 먼저 만들어 주세요.' };
   return { ready: true, missing: 0, stale: week.summary.status !== 'completed' };
 }
 

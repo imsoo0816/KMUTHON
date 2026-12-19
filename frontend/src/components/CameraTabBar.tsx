@@ -26,18 +26,25 @@ export function CameraTabBar({ onSelect }: TabBarProps) {
   </nav>;
 }
 
-/** Light tab bar of the archive screens (Figma "아카이브 - 주차별 보기"); the archive tab is the current one here. */
-export function ArchiveTabBar({ onSelect }: TabBarProps) {
+/**
+ * Light tab bar of the archive screens (Figma "아카이브 - 주차별 보기"), also used on the settings screens
+ * so every page shares the same bar. Figma has no red settings icon, so the active settings icon is the
+ * gray asset used as a mask and filled with the accent color.
+ */
+export function ArchiveTabBar({ onSelect, active = 'archive' }: TabBarProps & { active?: 'archive' | 'settings' }) {
   const items = [
-    { tab: 'archive', label: '아카이브', icon: folderActiveIcon },
+    { tab: 'archive', label: '아카이브', icon: active === 'archive' ? folderActiveIcon : folderIcon },
     { tab: 'camera', label: '촬영', icon: cameraInactiveIcon },
     { tab: 'settings', label: '설정', icon: settingsIcon },
   ] as const;
   return <nav className="archive-tabbar" aria-label="주요 메뉴">
     {items.map(item => {
-      const current = item.tab === 'archive';
+      const current = item.tab === active;
+      const tinted = current && item.tab === 'settings';
       return <button key={item.tab} type="button" className={current ? 'active' : ''} aria-current={current ? 'page' : undefined} onClick={() => onSelect(item.tab)}>
-        <img src={item.icon} alt="" width={30} height={30} />
+        {tinted
+          ? <span className="archive-tabbar-tint" aria-hidden="true" style={{ WebkitMaskImage: `url("${item.icon}")`, maskImage: `url("${item.icon}")` }} />
+          : <img src={item.icon} alt="" width={30} height={30} />}
         <span>{item.label}</span>
       </button>;
     })}
