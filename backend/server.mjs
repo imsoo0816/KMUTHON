@@ -1,13 +1,38 @@
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, unlink, access } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classifyCurrentClass, weekForDate } from './classification.mjs';
 import { createAiClient } from './ai.mjs';
+import { demoAi } from './demo-ai.mjs';
 
+const publicDemo = process.env.DEMO_PUBLIC === '1';
+const demoScenario = process.env.DEMO_SCENARIO || 'camera';
+const demoAiMode = process.env.DEMO_AI_MODE || 'disabled';
+const allowedOrigins = new Set((process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
+if (publicDemo) {
+  if (!['archive', 'camera'].includes(demoScenario)) throw new Error('DEMO_SCENARIO must be archive or camera');
+  if (!['disabled', 'mock'].includes(demoAiMode)) throw new Error('DEMO_AI_MODE must be disabled or mock');
+  if (!process.env.DATA_DIR) throw new Error('DATA_DIR must point to a dedicated demo directory');
+  if (!allowedOrigins.size || [...allowedOrigins].some(value => { try { const u = new URL(value); return u.protocol !== 'https:' || u.origin !== value; } catch { return true; } })) throw new Error('CORS_ORIGINS must list explicit HTTPS frontend origins');
+}
 const root = process.env.DATA_DIR || fileURLToPath(new URL('./data/', import.meta.url));
+if (publicDemo) {
+  let present = true;
+  try { await access(root); } catch (e) { if (e.code === 'ENOENT') present = false; else throw e; }
+  if (!present) {
+    const script = fileURLToPath(new URL('./seed_demo.py', import.meta.url));
+    const result = spawnSync('python3', [script, '--scenario', demoScenario, '--output', root], { encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(`Failed to initialize demo data: ${result.stderr.trim()}`);
+  }
+  let marker;
+  try { marker = JSON.parse(await readFile(join(root, 'demo-metadata.json'), 'utf8')); } catch { throw new Error('Public demo requires an initialized synthetic data directory'); }
+  if (marker.isSynthetic !== true || marker.scenario !== demoScenario || marker.assetSet !== 'asset59') throw new Error('Demo data directory must be an asset59 synthetic dataset matching DEMO_SCENARIO');
+  try { await access(join(root, 'archive.sqlite')); } catch { throw new Error('Demo database is missing'); }
+}
 await mkdir(join(root, 'photos'), { recursive: true });
 const db = new DatabaseSync(join(root, 'archive.sqlite'));
 db.exec(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
@@ -15,7 +40,8 @@ db.exec(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
 if (!db.prepare('PRAGMA table_info(settings)').all().some(column => column.name === 'displayName')) db.exec('ALTER TABLE settings ADD COLUMN displayName TEXT');
 // A process restart interrupts in-flight work; users can explicitly retry it.
 db.exec("UPDATE photos SET analysisStatus='failed' WHERE analysisStatus='processing'");
-const ai = createAiClient({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
+// Public demo never makes billable AI calls, even if credentials are present.
+const ai = publicDemo ? (demoAiMode === 'mock' ? demoAi : null) : createAiClient({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
 const analysisJobs = new Map();
 const summaryJobs = new Map();
 const q = (sql, ...args) => db.prepare(sql).all(...args);
@@ -196,11 +222,11 @@ async function handle(req, res) {
   if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks(?:\/(\d+))?$/)) && method === 'GET') { const c = course(m[1]); const s = semester(c.semesterId); const rows = q('SELECT * FROM photos WHERE courseId=? ORDER BY capturedAt IS NULL, capturedAt, uploadedAt, id', c.id); if (m[2]) { const w = weekBounds(s, Number(m[2])); const photos = rows.filter(p => p.weekNumber === w.weekNumber).map(photoView); const analysisCounts = { completed: 0, pending: 0, processing: 0, failed: 0 }; for (const p of photos) analysisCounts[p.analysisStatus]++; return respond(res, 200, { courseId: c.id, courseName: c.name, ...w, recordedDates: recordedDates(photos, s.timezone), photoCount: photos.length, contentVersion: version(c.id, w.weekNumber), analysisCounts, photos, summary: summaryFor(c.id, w.weekNumber) }); } const last = weekForDate(s, s.endDate).weekNumber; return respond(res, 200, Array.from({ length: last }, (_, i) => { const w = weekBounds(s, i + 1); const photos = rows.filter(p => p.weekNumber === i + 1); return { ...w, recordedDates: recordedDates(photos, s.timezone), photoCount: photos.length, summaryStatus: summaryFor(c.id, i + 1).status }; })); }
   throw missing();
 }
-const allowedOrigins = new Set((process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
 const server = http.createServer((req, res) => {
   const origin = req.headers.origin;
   if (origin && allowedOrigins.has(origin)) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); }
   if (req.method === 'OPTIONS') { res.writeHead(origin && allowedOrigins.has(origin) ? 204 : 403); return res.end(); }
   return handle(req, res).catch(e => { if (!e.status) console.error(e); if (!res.headersSent) respond(res, e.status || 500, { error: { code: e.code || 'INTERNAL_ERROR', message: e.status ? e.message : '서버 오류가 발생했습니다.' } }); else res.destroy(); });
 });
-const port = Number(process.env.PORT || 3000); server.listen(port, '127.0.0.1', () => console.log(`Demo API listening on http://127.0.0.1:${port}`));
+const port = Number(process.env.PORT || 3000); const host = publicDemo ? '0.0.0.0' : '127.0.0.1';
+server.listen(port, host, () => console.log(`Demo API listening on ${host}:${port}`));

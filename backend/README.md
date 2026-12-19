@@ -11,6 +11,8 @@ npm start
 
 이 구현은 **인증이 없는 단일 사용자 로컬 시연용**입니다. 서버는 localhost에만 바인딩됩니다. 실제 사용자 데이터나 공개 배포에는 인증·사용자별 권한 관리·안전한 파일 저장을 먼저 구현해야 합니다.
 
+가상 데이터만 사용하는 제한된 공개 시연은 [DEPLOY_DEMO.md](./DEPLOY_DEMO.md)를 참고하세요. 공개 시연은 모든 이용자가 자료를 공유하며 실제 AI가 아닌 표시된 모의 응답을 사용합니다.
+
 ## 현재 API
 
 요청과 응답은 JSON이며, 사진 업로드만 multipart/form-data를 사용합니다. 상세 계약은 저장소의 `campus_archive_dev_spec.md`를 참고하세요.
@@ -60,15 +62,17 @@ npm test
 
 ## 가상 데이터로 시연하기
 
-저장소의 `fixtures/catchup_dummy_data_v2.zip`에는 실제 수업 자료가 아닌 가상 판서와 예시 데이터가 들어 있습니다. Python 3로 별도 DB를 생성합니다. 기존 경로가 있으면 작업이 중단되므로 실제 데이터가 덮어쓰이지 않습니다.
+아카이브 이미지는 `fixtures/asset59/assets/`의 가상 판서 43장을 사용합니다. asset59에는 과목·날짜·텍스트가 포함되지 않아 기존 `fixtures/catchup_dummy_data_v2.zip`의 과목·시간표·촬영 날짜와 예시 텍스트·요약을 함께 사용합니다. 일부 사진은 기존 텍스트와 다를 수 있으므로 예시 텍스트와 요약에 이 사실을 표시합니다. 실제 OCR 결과가 아닙니다.
+
+Python 3로 별도 DB를 생성합니다. 기존 경로가 있으면 작업이 중단되므로 실제 데이터가 덮어쓰이지 않습니다.
 
 ```sh
 cd backend
-python3 seed_demo.py --scenario archive --output demo-data/archive-v2-final
-python3 seed_demo.py --scenario camera --output demo-data/camera-v2-final
+python3 seed_demo.py --scenario archive --output demo-data/archive-asset59
+python3 seed_demo.py --scenario camera --output demo-data/camera-asset59
 ```
 
-완성 아카이브 시연에는 `DATA_DIR=demo-data/archive-v2-final npm start`를 실행합니다. 6과목, 사진 43장과 12개 주차 요약을 제공합니다. 촬영 시연에는 서버를 중지하고 `DATA_DIR=demo-data/camera-v2-final npm start`를 실행합니다. 촬영 시연에는 기존 사진 41장과 정수론 3주 차 사진 3장이 있습니다. 두 폴더는 서로 독립적이며 Git에 포함되지 않습니다.
+완성 아카이브 시연에는 `DATA_DIR=demo-data/archive-asset59 npm start`를 실행합니다. 6과목, 사진 43장과 12개 주차 요약을 제공합니다. 촬영 시연에는 서버를 중지하고 `DATA_DIR=demo-data/camera-asset59 npm start`를 실행합니다. 촬영 시연에는 기존 사진 41장과 정수론 3주 차 사진 3장이 있습니다. 두 폴더는 서로 독립적이며 Git에 포함되지 않습니다.
 
 V2는 시연을 위해 정수론을 일요일 00:00부터 23:59 이전까지 수업으로 설정합니다. 2026년 12월 20일에 실제 시각으로 촬영하면 3주 차로 분류되고, 일요일 촬영 장수는 0부터 시작합니다. `23:59`부터는 수업 시간에 포함되지 않습니다. 고정 재현 기준 시각은 `2026-12-20T00:35:00+09:00`이며, 서버 시계는 바뀌지 않습니다. 새로 생성한 시연 DB는 `/api/me`에 가상 사용자 이름을 포함합니다. 기존 DB에는 자동으로 이름 필드만 추가하며 값은 비어 있습니다.
 
