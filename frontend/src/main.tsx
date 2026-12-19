@@ -4,6 +4,7 @@ import { AppContext, type Route } from './lib/app-context';
 import { get, errorMessage } from './lib/api';
 import type { Semester, Settings } from './lib/types';
 import { Button, ErrorNotice } from './components/ui';
+import { CameraTabBar } from './components/CameraTabBar';
 import { Onboarding, SettingsPage } from './features/Setup';
 import { CameraPage } from './features/Camera';
 import { ArchivePage, CoursePage, WeekPage, PhotosPage, PhotoPage } from './features/Archive';
@@ -66,7 +67,8 @@ function App() {
     <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : ''}`}>
       <div className="status-bar" aria-hidden="true"><span>9:41</span><span className="status-dots">▪ ▪ ▪</span></div>
       <main className="screen" key={JSON.stringify(route)}>{screen}</main>
-      {tab && <nav className="bottom-nav" aria-label="주요 메뉴">
+      {page === 'camera' && <CameraTabBar onSelect={next => reset({ page: next })} />}
+      {tab && page !== 'camera' && <nav className="bottom-nav" aria-label="주요 메뉴">
         {([{ page: 'archive', label: '아카이브', icon: '📁' }, { page: 'camera', label: '촬영', icon: '📷' }, { page: 'settings', label: '설정', icon: '⚙️' }] as const).map(item =>
           <button key={item.page} className={tab === item.page ? 'active' : ''} aria-current={tab === item.page ? 'page' : undefined} onClick={() => reset({ page: item.page })}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}
       </nav>}

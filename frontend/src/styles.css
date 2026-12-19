@@ -98,28 +98,55 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .bottom-nav button span { font-size: 19px; }
 .bottom-nav button.active { color: var(--ink); font-weight: 700; }
 .toast { position: absolute; left: 34px; right: 34px; bottom: 95px; background: #323438; color: white; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 12px #0003; z-index: 5; pointer-events: none; }
-.app-frame--camera { background: #222426; color: #f7f7f7; --muted: #b6b8ba; --line: #55585a; --soft: #35383a; }
-.camera-layout { min-height: 100%; display: flex; flex-direction: column; gap: 12px; }
-.camera-class { background: #35383a; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 5px; }
-.camera-class small, .camera-controls small { color: #bfc1c3; font-size: 11px; }
-.camera-class button { border: none; background: transparent; text-align: left; padding: 0; font-weight: 700; font-size: 16px; color: white; }
-.camera-preview { min-height: 220px; height: clamp(220px, 48dvh, 445px); flex: 1; position: relative; display: grid; place-items: center; background: #494c4e; border-radius: 9px; overflow: hidden; }
-.camera-placeholder { width: 82%; min-height: 40%; border: 1px solid #696d6d; background: #3c4141; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 14px; color: #d0d2d2; padding: 12px; }
-.camera-placeholder .button { min-height: 34px; width: auto; color: white; }
-.live-video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+/* Camera screen — Figma "카메라 - 기본" (402 × 874). */
+.app-frame--camera {
+  background: #000; color: #fff; --muted: #d2d2d2; --line: #55585a; --soft: #434343;
+  --camera-accent: #d34d3e;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.app-frame--camera .screen { padding: 0 20px 21px; overflow: hidden; }
+.camera-layout { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 18px; padding-top: clamp(8px, 4dvh, 35px); }
+.camera-class { position: relative; flex-shrink: 0; min-height: 74px; background: #434343; border-radius: 10px; padding: 12px 64px 9px 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.42; }
+.camera-class-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.camera-badge { flex-shrink: 0; height: 18px; padding: 0 6px; display: inline-flex; align-items: center; border-radius: 5px; background: var(--camera-accent); font-size: 11px; font-weight: 600; }
+.camera-badge--empty { background: #6a6a6a; }
+.camera-class-time { display: inline-flex; align-items: center; gap: 4px; color: #d2d2d2; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.camera-class-name { display: block; padding-left: 2px; font-size: 21px; font-weight: 600; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camera-class-change { position: absolute; top: 0; right: 0; height: 100%; min-width: 64px; padding: 0 14px 29px 0; display: flex; align-items: flex-end; justify-content: flex-end; border: 0; background: transparent; border-radius: 10px; color: #fff; font-size: 11px; font-weight: 500; letter-spacing: .03em; }
+.camera-class-change span { display: inline-flex; align-items: center; gap: 2px; line-height: 1.42; }
+.camera-class-change img { transform: rotate(-90deg); }
+.camera-preview { position: relative; flex: 1 1 0; min-height: 160px; display: grid; place-items: center; background: #1b1b1b; border: 2px solid var(--camera-accent); border-radius: 10px; overflow: hidden; }
+.camera-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; font-size: 14px; color: #d2d2d2; }
+.camera-placeholder .button { min-height: 38px; width: auto; color: #fff; border-color: #6a6a6a; }
+.live-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hidden { display: none; }
-.camera-hint { color: #d1d3d4; text-align: center; font-size: 12px; }
-.camera-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; justify-items: center; margin-top: auto; }
-.recent-button, .count { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.recent-button { justify-self: start; color: inherit; border: 0; background: transparent; padding: 0; }
-.recent-button span { width: 56px; height: 48px; border: 1px solid #c7c8c9; border-radius: 8px; display: grid; place-items: center; font-size: 11px; overflow: hidden; }
-.recent-button img { width: 100%; height: 100%; object-fit: cover; }
-.shutter { width: 72px; height: 72px; border: 2px solid white; border-radius: 50%; background: transparent; padding: 4px; }
-.shutter span { display: block; background: #fafafa; width: 100%; height: 100%; border-radius: 50%; }
-.count strong { font-size: 20px; }
-.camera-file { align-self: center; color: #ccc; }
-.app-frame--camera .bottom-nav { border-color: #55585a; padding-bottom: 22px; }
-.app-frame--camera .bottom-nav button.active { color: white; }
+.camera-overlay { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.camera-overlay > * { pointer-events: auto; }
+.camera-overlay .error { width: 100%; }
+.camera-hint { padding: 8px 12px; border-radius: 8px; background: #000000a6; color: #fff; text-align: center; font-size: 12px; }
+.camera-retry.button { min-height: 36px; width: auto; background: #000000b3; color: #fff; border-color: #ffffff66; }
+.camera-file { color: #d2d2d2; text-decoration: underline; text-underline-offset: 3px; }
+.camera-controls { flex-shrink: 0; height: 73px; margin-top: 3px; display: grid; grid-template-columns: 1fr 73px 1fr; align-items: center; }
+.recent-button { justify-self: start; margin-left: 29px; width: 53px; height: 53px; padding: 0; border: 0; border-radius: 5px; background: #434343; overflow: hidden; }
+.recent-button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shutter { position: relative; width: 73px; height: 73px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
+.shutter img { position: absolute; display: block; }
+.shutter-ring { inset: 0; }
+.shutter-button { top: 4px; left: 4px; transition: transform .12s ease; }
+.shutter:active:not(:disabled) .shutter-button { transform: scale(.94); }
+.shutter:disabled { opacity: .45; }
+.count { justify-self: center; transform: translateX(15.5px); display: flex; flex-direction: column; align-items: center; line-height: 1.42; letter-spacing: .01em; }
+.count small { color: #d2d2d2; font-size: 14px; font-weight: 500; }
+.count strong { font-size: 24px; font-weight: 700; }
+.camera-tabbar {
+  flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 75px);
+  padding: 9px 0 max(42px, env(safe-area-inset-bottom, 0px));
+  background: #242424; border-radius: 25px 25px 0 0;
+}
+.camera-tabbar button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; border-radius: 10px; }
+.camera-tabbar button > img:first-child { display: block; }
+.camera-tabbar-dot { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); }
+.camera-tabbar button:focus-visible { outline-color: #fff; }
 .split, .sheet-title { justify-content: space-between; }
 .photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .photo-tile { aspect-ratio: 1.32; width: 100%; padding: 0; display: grid; place-items: center; color: var(--muted); font-size: 11px; overflow: hidden; }
@@ -152,7 +179,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .heading h1 { font-weight: 700; }
-.camera-toast { position: absolute; z-index: 2; bottom: 10px; left: 10px; right: 10px; background: #35383af2; padding: 12px; border-radius: 9px; color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
+.camera-toast { position: absolute; z-index: 3; bottom: 10px; left: 10px; right: 10px; background: #242424f2; padding: 12px; border-radius: 9px; color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
 .camera-toast small { display: block; margin-top: 5px; color: #d0d2d4; font-size: 11px; font-weight: 400; }
 
 
@@ -202,7 +229,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
     padding: 16px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
   .sticky-action { bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px))); }
-  #root:has(.app-frame--camera) { background: #222426; }
+  #root:has(.app-frame--camera) { background: #000; }
 }
 
 @media (min-width: 601px) and (pointer: fine), (min-width: 601px) and (min-height: 601px) {
