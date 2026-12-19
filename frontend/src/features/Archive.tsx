@@ -120,7 +120,7 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
   // Poll while OCR runs so results appear without leaving the page (spec §7.4).
   const detail = useResource(() => get<WeekDetail>(`/courses/${courseId}/weeks/${week}`), [courseId, week], { pollWhile: hasRunningAnalysis });
   const course = useResource(() => get<CourseDetail>('/courses/' + courseId), [courseId]);
-  const [tab, setTab] = useState<MaterialType>('full_text');
+  const [tab, setTab] = useState<MaterialType>('summary');
   const [exportOpen, setExportOpen] = useState(false);
   const closeExport = useCallback(() => setExportOpen(false), []);
   const action = useAction();
@@ -143,7 +143,7 @@ export function WeekPage({ courseId, week }: { courseId: string; week: number })
       {detail.loading && <p className="muted">불러오는 중이에요.</p>}
       {d && <>
         <PhotoStrip detail={d} timezone={semester?.timezone} onPhoto={() => go({ page: 'photos', courseId, week })} all={() => go({ page: 'photos', courseId, week })} />
-        <PillSwitch className="week-text-switch" label="자료 종류" value={tab} onChange={setTab} options={[{ value: 'full_text', label: '원본 텍스트' }, { value: 'summary', label: '주차 요약본' }]} />
+        <PillSwitch className="week-text-switch" label="자료 종류" value={tab} onChange={setTab} options={[{ value: 'summary', label: '주차 요약본' }, { value: 'full_text', label: '원본 텍스트' }]} />
         {tab === 'full_text' ? <>
           {!d.photos.length && <Empty>사진을 추가하면 추출 텍스트를 볼 수 있어요.</Empty>}
           {[...days.entries()].map(([day, list]) => <section className="week-text-day" key={day} aria-label={galleryDateLabel(day)}>
