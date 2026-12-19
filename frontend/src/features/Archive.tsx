@@ -6,11 +6,10 @@ import { dateInZone, galleryDateLabel, shortDate } from '../lib/dates';
 import { ExportSheet } from './ExportSheet';
 import { hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
-import { CourseFolderCard } from '../components/CourseFolderCard';
+import { CourseFolderCard, courseFolderIcon } from '../components/CourseFolderCard';
 import { DateChips, DetailTopBar, PillSwitch, WeekCard } from '../components/ArchiveDetail';
 import { parseSummary } from '../lib/summaryFormat';
 import { classDatesInWeek, scheduleSummary } from '../lib/schedule';
-import folderIcon from '../assets/archive/folder-large.svg';
 import { Dropdown } from '../components/Dropdown';
 import addPhotoIcon from '../assets/archive/add-photo.svg';
 import viewAllIcon from '../assets/archive/view-all-chevron.svg';
@@ -72,6 +71,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
     const [course, weeks] = await Promise.all([get<CourseDetail>('/courses/' + courseId), get<Week[]>('/courses/' + courseId + '/weeks')]);
     return { course, weeks };
   }, [courseId]);
+  const archive = useResource(() => semester ? get<ArchiveCourse[]>('/semesters/' + semester.id + '/archive') : Promise.resolve([]), [semester?.id]);
+  const folderIcon = courseFolderIcon(archive.data?.findIndex(item => item.id === courseId) ?? -1);
   const course = data.data?.course;
   // Weeks that have not started yet stay hidden until they get photos.
   const today = dateInZone(new Date(), semester?.timezone);
@@ -82,7 +83,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
     <div className="detail-scroll">
       <DetailTopBar title="과목 상세 보기" onBack={back} />
       <header className="course-detail-heading">
-        <img src={folderIcon} alt="" width={50} height={50} />
+        <span className="course-detail-folder">{folderIcon && <img src={folderIcon} alt="" width={50} height={50} />}</span>
         <div><h1>{course?.name || '과목 상세'}</h1>{course && <p>{scheduleSummary(course.schedules)}</p>}</div>
       </header>
       <hr className="detail-rule" />
