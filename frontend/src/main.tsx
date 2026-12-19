@@ -5,7 +5,7 @@ import { get, errorMessage } from './lib/api';
 import type { Semester, Settings } from './lib/types';
 import { Button, ErrorNotice } from './components/ui';
 import { ArchiveTabBar, CameraTabBar } from './components/CameraTabBar';
-import { StatusBar } from './components/StatusBar';
+import { AppFrame } from './components/AppFrame';
 import { Onboarding, SettingsPage } from './features/Setup';
 import { CameraPage } from './features/Camera';
 import { ArchivePage, CoursePage, WeekPage, PhotosPage } from './features/Archive';
@@ -66,17 +66,20 @@ function App() {
   else if ((page === 'import' || page === 'classify') && route.courseId) screen = <ImportPage courseId={route.courseId} confirm={page === 'classify'} />;
   else screen = <SettingsPage route={route} />;
   if (page === 'home') return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
-    <div className="app-frame app-frame--home"><HomePage /></div>
+    <AppFrame variant="home"><HomePage /></AppFrame>
   </AppContext.Provider>;
+  const variant = page === 'camera' ? 'camera'
+    : page === 'archive' || page === 'settings' ? 'archive'
+    : timetable || ['course', 'week', 'photos', 'import', 'classify'].includes(page) ? 'detail'
+    : undefined;
   return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
-    <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' || page === 'import' || page === 'classify' || timetable ? 'app-frame--detail' : ''}`}>
-      <StatusBar />
+    <AppFrame variant={variant}>
       <main className="screen" key={JSON.stringify(route)}>{screen}</main>
       {page === 'camera' && <CameraTabBar onSelect={next => reset({ page: next })} />}
       {tab === 'archive' && !['course','week','photos','import','classify'].includes(page) && <ArchiveTabBar onSelect={next => reset({ page: next })} />}
       {tab === 'settings' && <ArchiveTabBar active="settings" onSelect={next => reset({ page: next })} />}
       {toast && page !== 'camera' && <div className="toast" role="status">{toast}</div>}
-    </div>
+    </AppFrame>
   </AppContext.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

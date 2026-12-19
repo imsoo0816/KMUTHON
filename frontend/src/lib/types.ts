@@ -1,7 +1,7 @@
 export type ExportMethod = 'copy' | 'txt' | 'ai_prompt';
 export type MaterialType = 'full_text' | 'summary';
 export type Purpose = 'review' | 'exam' | 'quiz' | 'custom';
-export interface Settings { id: string; defaultExportMethod: ExportMethod; onboardingCompleted: boolean }
+export interface Settings { id: string; name?: string | null; defaultExportMethod: ExportMethod; onboardingCompleted: boolean }
 export interface Semester { id: string; name: string; startDate: string; endDate: string; timezone: string }
 export interface Course { id: string; semesterId: string; name: string }
 export interface Schedule { id: string; courseId: string; weekday: number; startTime: string; endTime: string }
