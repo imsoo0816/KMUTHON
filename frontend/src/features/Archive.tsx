@@ -2,10 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, PhotoTile, Row, Segments, Sheet } from '../components/ui';
 import { get, imageUrl, patch, post, remove } from '../lib/api';
 import { useApp } from '../lib/app-context';
-import { dateInZone, photoTime, shortDate } from '../lib/dates';
+import { dateInZone, galleryDateLabel, photoTime, shortDate } from '../lib/dates';
 import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness, formatExport, missingNotice, type ExportOptions } from '../lib/export';
 import { hasRunningAnalysis, summaryAvailability } from '../lib/summary';
 import { useAction, useResource } from '../lib/hooks';
+import { CourseFolderCard } from '../components/CourseFolderCard';
+import semesterIcon from '../assets/archive/semester-triangle.svg';
+import filterIcon from '../assets/archive/filter-triangle.svg';
 import { weekdays, type ArchiveCourse, type CourseDetail, type ExportMethod, type MaterialType, type Photo, type Purpose, type Week, type WeekDetail } from '../lib/types';
 
 const photoLabel = (i: number) => `판서 ${String(i + 1).padStart(2, '0')}`;
@@ -20,23 +23,41 @@ export function ArchivePage() {
     const key = p.capturedAt ? dateInZone(new Date(p.capturedAt), semester?.timezone) : '날짜 미확인';
     groups.set(key, [...(groups.get(key) || []), p]);
   }
-  return <div className="page-stack">
-    <Heading title="나의 아카이브" subtitle={semester?.name} />
-    <Segments value={view} onChange={setView} options={[{ value: 'weeks', label: '주차별 보기' }, { value: 'gallery', label: '갤러리 보기' }]} />
+  return <div className="page-stack archive-page">
+    <header className="archive-heading">
+      <h1>나의 아카이브</h1>
+      {semester && <p><img src={semesterIcon} alt="" width={7.9297} height={7} />{semester.name}</p>}
+    </header>
+    <ArchiveViewSwitch value={view} onChange={setView} />
     <ErrorNotice message={courses.error || photos.error} />
     {view === 'weeks' ? <>
-      <p className="section-label">과목별 기록</p>
       {courses.loading && <p className="muted">불러오는 중이에요.</p>}
       {courses.data?.length === 0 && <Empty>등록된 과목이 없어요.</Empty>}
-      {courses.data?.map(c => <Row key={c.id} title={`📁  ${c.name}`} subtitle={`기록 ${c.recordedWeekCount}주 · 사진 ${c.photoCount}장`} onClick={() => go({ page: 'course', courseId: c.id })} />)}
-    </> : <>
-      <Field label="과목 필터"><select value={filter} onChange={e => setFilter(e.target.value)}><option value="">전체 과목</option>{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      {!!courses.data?.length && <div className="course-list">
+        {courses.data.map((c, i) => <CourseFolderCard key={c.id} index={i} name={c.name} detail={`${c.recordedWeekCount}개 주차 | 사진 ${c.photoCount}장`} onClick={() => go({ page: 'course', courseId: c.id })} />)}
+      </div>}
+    </> : <div className="gallery">
+      <label className="gallery-filter">
+        {/* The native select sits invisibly on top, so the label hugs the chosen name as in Figma. */}
+        <span className="gallery-filter-value" aria-hidden="true">{courses.data?.find(c => c.id === filter)?.name || '전체 과목'}<img src={filterIcon} alt="" width={7.9297} height={7} /></span>
+        <select aria-label="과목 필터" value={filter} onChange={e => setFilter(e.target.value)}><option value="">전체 과목</option>{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      </label>
       {photos.loading && <p className="muted">불러오는 중이에요.</p>}
       {photos.data?.length === 0 && <Empty>아직 저장된 사진이 없어요.</Empty>}
-      {[...groups.entries()].map(([date, list]) => <section className="page-stack compact" key={date}>
-        <h3>{date}</h3><div className="photo-grid">{list.map((p, i) => <PhotoTile key={p.id} src={imageUrl(p.imageUrl)} label={photoLabel(i)} onClick={() => go({ page: 'photo', photoId: p.id, courseId: p.courseId, week: p.weekNumber })} />)}</div>
+      {[...groups.entries()].map(([date, list]) => <section className="gallery-day" key={date} aria-label={galleryDateLabel(date)}>
+        <h3>{galleryDateLabel(date)}</h3>
+        <div className="gallery-row">{list.map((p, i) => <button type="button" key={p.id} className="gallery-photo" onClick={() => go({ page: 'photo', photoId: p.id, courseId: p.courseId, week: p.weekNumber })}>
+          <img src={imageUrl(p.thumbnailUrl || p.imageUrl)} alt={`${galleryDateLabel(date)} ${photoLabel(i)}`} loading="lazy" />
+        </button>)}</div>
       </section>)}
-    </>}
+    </div>}
+  </div>;
+}
+/** "과목별 보기 / 갤러리 보기" pill switch — Figma "아카이브 - 주차별 보기". */
+function ArchiveViewSwitch({ value, onChange }: { value: 'weeks' | 'gallery'; onChange: (v: 'weeks' | 'gallery') => void }) {
+  const options = [{ value: 'weeks', label: '과목별 보기' }, { value: 'gallery', label: '갤러리 보기' }] as const;
+  return <div className="archive-switch" role="group" aria-label="보기 방식">
+    {options.map(o => <button key={o.value} type="button" className={value === o.value ? 'selected' : ''} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>)}
   </div>;
 }
 export function CoursePage({ courseId }: { courseId: string }) {

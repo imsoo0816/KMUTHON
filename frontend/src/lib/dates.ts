@@ -21,3 +21,9 @@ export function defaultSemester() {
   const now = new Date(); const year = now.getFullYear(); const second = now.getMonth() >= 7;
   return { name: `${year}년 ${second ? 2 : 1}학기`, startDate: `${year}-${second ? '09-01' : '03-01'}`, endDate: `${year}-${second ? '12-18' : '06-19'}`, timezone: 'Asia/Seoul' };
 }
+/** Heading for a gallery date group: "2026-12-18" → "12월 18일 금요일". */
+export function galleryDateLabel(day: string) {
+  const date = new Date(day + 'T12:00:00Z');
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long' }).format(date);
+}

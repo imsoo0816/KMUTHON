@@ -25,7 +25,7 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   height: min(844px, 100dvh);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 25px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -145,7 +145,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .camera-tabbar {
   flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 75px);
   padding: 9px 0 max(42px, env(safe-area-inset-bottom, 0px));
-  background: #242424; border-radius: 25px 25px 0 0;
+  background: #242424; border-radius: 25px;
 }
 .camera-tabbar button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; border-radius: 10px; }
 .camera-tabbar button > img:first-child { display: block; }
@@ -252,3 +252,49 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
   .screen { padding-inline: clamp(24px, 5vw, 40px); }
   .bottom-nav { margin-inline: clamp(24px, 5vw, 40px); }
 }
+
+/* Archive main — Figma "아카이브 - 주차별 보기" (402 × 874). */
+.app-frame--archive, .archive-tabbar { font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-frame--archive { background: #ececec; }
+.app-frame--archive .screen { padding: 0 clamp(16px, 6.8vw, 27px) 32px clamp(16px, 7vw, 28px); overflow-x: hidden; }
+.archive-page { gap: 16px; padding-top: clamp(8px, 3dvh, 22px); }
+.archive-heading { display: flex; flex-direction: column; gap: 6.65px; margin: 0 0 7.75px 1px; line-height: 1.42; letter-spacing: .01em; }
+.archive-heading h1 { margin: 0; font-size: 24px; font-weight: 700; color: #000; }
+.archive-heading p { display: flex; align-items: center; gap: 6px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.archive-heading p img { transform: rotate(90deg); }
+.archive-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; height: 37px; padding: 2px; margin-bottom: 3px; background: #fff; border-radius: 18.5px; }
+.archive-switch button { border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 15px; font-weight: 500; line-height: 1.42; letter-spacing: .01em; }
+.archive-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
+.course-list { display: flex; flex-direction: column; gap: 16px; }
+.course-card { width: 100%; min-height: 83px; display: flex; align-items: center; gap: 17px; padding: 0 12px 0 15px; border: 0; border-radius: 10px; background: #fff; box-shadow: 3px 3px 5.2px #cfcfcf80; text-align: left; color: #000; }
+.course-card-folder { flex-shrink: 0; display: block; }
+.course-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.42; }
+.course-card-text strong { font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.course-card-text small { margin-top: -1px; color: #5d5d5d; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.course-card-chevron { flex-shrink: 0; transform: rotate(-90deg); margin-right: -4px; }
+.archive-tabbar {
+  position: relative; flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 70px);
+  padding: 9px 0 max(32px, env(safe-area-inset-bottom, 0px));
+  background: #fffefd; border-radius: 25px; box-shadow: 0 -3px 4px #e0dcd8d6;
+}
+.archive-tabbar button { width: 49px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 0; color: #919191; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .03em; border-radius: 8px; }
+.archive-tabbar button.active { color: #d34d3e; }
+.archive-tabbar button img { display: block; margin-top: 7px; }
+/* Fades the course list into the tab bar. */
+/* Figma draws a 56px #ececec fade from 13% up, half of it under the bar; only the part above the bar shows. */
+.app-frame--archive .archive-tabbar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 29px; background: linear-gradient(to top, #ececec99, #ececec00); pointer-events: none; }
+
+/* Archive gallery — Figma "아카이브 - 갤러리 보기". Gray boxes in Figma are board photo slots. */
+.gallery { display: flex; flex-direction: column; gap: 23px; margin: 1px 6px 0; }
+.gallery-filter { position: relative; display: flex; align-items: center; padding-bottom: 5px; border-bottom: 1px solid #c9c9c9; margin-bottom: -1px; }
+.gallery-filter-value { display: inline-flex; align-items: center; gap: 6px; color: #0b0a0a; font-size: 13px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; }
+.gallery-filter-value img { transform: rotate(180deg); }
+.gallery-filter select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.gallery-filter:has(select:focus-visible) { outline: 2px solid #616b79; outline-offset: 2px; border-radius: 4px; }
+.gallery-day { display: flex; flex-direction: column; gap: 7px; }
+.gallery-day h3 { margin: 0; color: #251818; font-size: 16px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; }
+/* Photos wrap inside the screen width; nothing scrolls sideways. Tiles keep Figma's 139 × 99 shape. */
+.gallery-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gallery-photo { width: 100%; aspect-ratio: 139 / 99; padding: 0; border: 0; border-radius: 8px; background: #666; overflow: hidden; }
+.gallery-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
