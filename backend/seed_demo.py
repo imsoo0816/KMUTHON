@@ -50,7 +50,7 @@ def main():
             db.executescript((BASE / 'schema.sql').read_text(encoding='utf-8'))
             with db:
                 user = data['user']
-                db.execute('UPDATE settings SET defaultExportMethod=?,onboardingCompleted=? WHERE id=1', (user['defaultExportMethod'], int(user['onboardingCompleted'])))
+                db.execute('UPDATE settings SET defaultExportMethod=?,onboardingCompleted=?,displayName=? WHERE id=1', (user['defaultExportMethod'], int(user['onboardingCompleted']), user['name']))
                 sem = data['semester']
                 db.execute('INSERT INTO semesters VALUES(?,?,?,?,?)', (safe_id(sem['id']), sem['name'], sem['startDate'], sem['endDate'], sem['timezone']))
                 for course in data['courses']:

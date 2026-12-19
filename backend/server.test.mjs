@@ -82,5 +82,14 @@ test('configured analysis and weekly summary persist and become stale after an e
     res = await fetch(`${base}/api/photos/${p.id}/analysis`, { method:'PATCH', headers:{'content-type':'application/json'}, body:JSON.stringify({rawText:'요약 중 변경'}) }); assert.equal(res.status, 200);
     res = await generating; assert.equal(res.status, 409); assert.equal((await res.json()).error.code, 'SUMMARY_STALE');
     res = await fetch(`${base}/api/courses/${c.id}/weeks/3`); const stale = await res.json(); assert.equal(stale.summary.status, 'stale'); assert.equal(stale.summary.text, '주차 통합 요약 1');
+    await post(`/api/courses/${c.id}/schedules`, { weekday: 3, startTime:'09:00', endTime:'10:00' });
+    const timetable = new FormData(); timetable.set('file', new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')]), 'schedule.png');
+    res = await fetch(`${base}/api/semesters/${sem.id}/timetable/analysis`, { method:'POST', body:timetable }); assert.equal(res.status, 200); const preview = await res.json(); assert.equal(preview.courses.length, 2);
+    let schedules = await (await fetch(`${base}/api/courses/${c.id}/schedules`)).json(); assert.equal(schedules[0].weekday, 3);
+    res = await fetch(`${base}/api/semesters/${sem.id}/timetable/confirm`, { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ courses:[{name:'과목',schedules:[{weekday:1,startTime:'12:00',endTime:'10:00'}]}] }) }); assert.equal(res.status, 400);
+    schedules = await (await fetch(`${base}/api/courses/${c.id}/schedules`)).json(); assert.equal(schedules[0].weekday, 3);
+    res = await fetch(`${base}/api/semesters/${sem.id}/timetable/confirm`, { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(preview) }); assert.equal(res.status, 200);
+    schedules = await (await fetch(`${base}/api/courses/${c.id}/schedules`)).json(); assert.equal(schedules[0].weekday, 1);
+    res = await fetch(`${base}/api/photos/${p.id}`); assert.equal(res.status, 200); assert.equal((await res.json()).courseId, c.id);
   } finally { child.kill(); if (child.exitCode === null) await once(child, 'exit'); await rm(dir, {recursive:true,force:true}); }
 });

@@ -17,7 +17,7 @@ npm start
 
 | 메서드 | 경로 | 기능 |
 |---|---|---|
-| GET | `/api/health`, `/api/me` | 상태, 데모 사용자 설정 |
+| GET | `/api/health`, `/api/me` | 상태, 데모 사용자 설정 및 선택적 이름(`name`) |
 | PATCH | `/api/me/settings` | 기본 내보내기 방식 변경 |
 | POST | `/api/onboarding/complete` | 온보딩 완료 처리 |
 | GET, POST | `/api/semesters` | 학기 목록 및 등록 |
@@ -27,6 +27,8 @@ npm start
 | PATCH, DELETE | `/api/courses/:id` | 과목명 수정 및 빈 과목 삭제 |
 | GET, POST | `/api/courses/:id/schedules` | 수업 시간 목록 및 등록 |
 | PATCH, DELETE | `/api/schedules/:id` | 수업 시간 수정 및 삭제 |
+| POST | `/api/semesters/:id/timetable/analysis` | 시간표 이미지 분석 및 검토용 결과 반환 |
+| POST | `/api/semesters/:id/timetable/confirm` | 확인된 시간표 등록 |
 | GET | `/api/semesters/:id/current-class?at=...` | 시간대가 포함된 ISO 시각 기준 수업 분류 |
 | POST | `/api/photos` | 사진 저장 및 분류, 재시도 중복 방지 |
 | GET | `/api/semesters/:id/archive`, `/api/semesters/:id/photos` | 과목별 집계, 사진 목록 (`courseId` 필터 가능) |
@@ -43,6 +45,12 @@ npm start
 
 개강일이 포함된 월요일부터 1주 차로 계산하고, 학기 범위 밖이거나 일치하는 과목이 없거나 둘 이상인 경우 수동 선택이 필요합니다. 일정 시작은 포함하고 종료 시각은 제외합니다.
 
+주차 목록과 상세의 `recordedDates`는 해당 주차 사진의 실제 촬영일을 학기 시간대로 바꿔 중복 없이 오름차순으로 제공하는 배열입니다. 촬영 시각을 알 수 없는 사진은 날짜 배열에 포함하지 않습니다.
+
+시간표 분석은 `multipart/form-data`의 `file`로 JPEG·PNG·WebP 이미지를 받아 `{ courses: [{ name, schedules: [{ weekday, startTime, endTime }] }], unreadableNotes: [] }` 형태의 검토용 결과를 반환합니다. 분석 자체는 DB를 변경하지 않습니다. 이미지가 외부 AI API로 전달되며, AI 설정이 없으면 `ANALYSIS_UNAVAILABLE`을 반환합니다. `OPENAI_MODEL`은 이미지 입력과 구조화된 출력을 모두 지원해야 합니다. 실제 이미지 분석 품질은 아직 검증이 필요합니다.
+
+사용자가 분석 결과를 확인·수정한 뒤 `/timetable/confirm`에 `courses` 배열을 JSON으로 전달하면 해당 학기의 **시간표 전체를 교체**합니다. 같은 이름의 기존 과목은 ID를 유지하며 기존 사진과 요약도 보존합니다. 새 과목은 추가하고 결과에 없는 기존 과목은 삭제하지 않되 기존 시간표에서 제외합니다. 과목명이 중복되거나 잘못된 시간이 있으면 변경을 적용하지 않습니다. 이 API는 프론트 확인 버튼과 연결해야 하며, 기존 데이터에서 과목명을 바꾸는 경우 별도 과목으로 취급합니다.
+
 ## 테스트
 
 ```sh
@@ -56,13 +64,13 @@ npm test
 
 ```sh
 cd backend
-python3 seed_demo.py --scenario archive --output demo-data/archive-v2
-python3 seed_demo.py --scenario camera --output demo-data/camera-v2
+python3 seed_demo.py --scenario archive --output demo-data/archive-v2-final
+python3 seed_demo.py --scenario camera --output demo-data/camera-v2-final
 ```
 
-완성 아카이브 시연에는 `DATA_DIR=demo-data/archive-v2 npm start`를 실행합니다. 6과목, 사진 43장과 12개 주차 요약을 제공합니다. 촬영 시연에는 서버를 중지하고 `DATA_DIR=demo-data/camera-v2 npm start`를 실행합니다. 촬영 시연에는 기존 사진 41장과 정수론 3주 차 사진 3장이 있습니다. 두 폴더는 서로 독립적이며 Git에 포함되지 않습니다.
+완성 아카이브 시연에는 `DATA_DIR=demo-data/archive-v2-final npm start`를 실행합니다. 6과목, 사진 43장과 12개 주차 요약을 제공합니다. 촬영 시연에는 서버를 중지하고 `DATA_DIR=demo-data/camera-v2-final npm start`를 실행합니다. 촬영 시연에는 기존 사진 41장과 정수론 3주 차 사진 3장이 있습니다. 두 폴더는 서로 독립적이며 Git에 포함되지 않습니다.
 
-V2는 시연을 위해 정수론을 일요일 00:00부터 23:59 이전까지 수업으로 설정합니다. 2026년 12월 20일에 실제 시각으로 촬영하면 3주 차로 분류되고, 일요일 촬영 장수는 0부터 시작합니다. `23:59`부터는 수업 시간에 포함되지 않습니다. 고정 재현 기준 시각은 `2026-12-20T00:35:00+09:00`이며, 서버 시계는 바뀌지 않습니다. 시연 자료의 사용자 이름·학과 등은 현재 백엔드의 `/api/me`에서 반환하지 않습니다.
+V2는 시연을 위해 정수론을 일요일 00:00부터 23:59 이전까지 수업으로 설정합니다. 2026년 12월 20일에 실제 시각으로 촬영하면 3주 차로 분류되고, 일요일 촬영 장수는 0부터 시작합니다. `23:59`부터는 수업 시간에 포함되지 않습니다. 고정 재현 기준 시각은 `2026-12-20T00:35:00+09:00`이며, 서버 시계는 바뀌지 않습니다. 새로 생성한 시연 DB는 `/api/me`에 가상 사용자 이름을 포함합니다. 기존 DB에는 자동으로 이름 필드만 추가하며 값은 비어 있습니다.
 
 사진 등록·이동·삭제 및 텍스트 수정 시 주차의 `contentVersion`이 증가합니다. 사진이 있는 학기의 날짜나 시간대 변경은 기존 주차와의 불일치를 막기 위해 현재 제한합니다. 사진 이동·삭제 시 원본 주차와 대상 주차의 버전이 갱신됩니다.
 
