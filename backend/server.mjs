@@ -10,16 +10,7 @@ import { createAiClient } from './ai.mjs';
 const root = process.env.DATA_DIR || fileURLToPath(new URL('./data/', import.meta.url));
 await mkdir(join(root, 'photos'), { recursive: true });
 const db = new DatabaseSync(join(root, 'archive.sqlite'));
-db.exec(`PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), defaultExportMethod TEXT NOT NULL DEFAULT 'copy', onboardingCompleted INTEGER NOT NULL DEFAULT 0);
-INSERT OR IGNORE INTO settings(id) VALUES(1);
-CREATE TABLE IF NOT EXISTS semesters (id TEXT PRIMARY KEY, name TEXT NOT NULL, startDate TEXT NOT NULL, endDate TEXT NOT NULL, timezone TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY, semesterId TEXT NOT NULL REFERENCES semesters(id), name TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS schedules (id TEXT PRIMARY KEY, courseId TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE, weekday INTEGER NOT NULL, startTime TEXT NOT NULL, endTime TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, semesterId TEXT NOT NULL REFERENCES semesters(id), courseId TEXT NOT NULL REFERENCES courses(id), weekNumber INTEGER NOT NULL, capturedAt TEXT, uploadedAt TEXT NOT NULL, source TEXT NOT NULL, classification TEXT NOT NULL, clientRequestId TEXT NOT NULL UNIQUE, captureSessionId TEXT, mime TEXT NOT NULL, analysisStatus TEXT NOT NULL DEFAULT 'pending');
-CREATE TABLE IF NOT EXISTS photo_analysis (photoId TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE, rawText TEXT NOT NULL, imageDescription TEXT, unreadableNotes TEXT, updatedAt TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS week_versions (courseId TEXT NOT NULL REFERENCES courses(id), weekNumber INTEGER NOT NULL, contentVersion INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(courseId, weekNumber));
-CREATE TABLE IF NOT EXISTS weekly_summaries (courseId TEXT NOT NULL REFERENCES courses(id), weekNumber INTEGER NOT NULL, text TEXT NOT NULL, basedOnVersion INTEGER NOT NULL, generatedAt TEXT NOT NULL, PRIMARY KEY(courseId, weekNumber));`);
+db.exec(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
 // A process restart interrupts in-flight work; users can explicitly retry it.
 db.exec("UPDATE photos SET analysisStatus='failed' WHERE analysisStatus='processing'");
 const ai = createAiClient({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
