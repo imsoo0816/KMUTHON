@@ -1,0 +1,101 @@
+/* Weekly timetable, measured from the device content area of Figma 69:7032. */
+.tt-page {
+  --tt-gutter: clamp(10px, 3vw, 13px);
+  --tt-accent: #bd563e;
+  background: #f6f6f6;
+  color: #191919;
+}
+.tt-page .tt-manage-scroll {
+  padding: 0 var(--tt-gutter) 18px;
+  letter-spacing: 0;
+}
+.tt-page .detail-back { margin-left: -12px; }
+.tt-page .detail-back img { width: 15px; height: 9px; }
+.tt-page .tt-heading { margin: 2px 0 0; gap: 12px; }
+.tt-page .tt-heading h1 { font-size: 22px; line-height: 1.3; color: #191919; letter-spacing: -.03em; }
+.tt-page .tt-heading p { margin: 0; color: #656565; font-size: 14px; font-weight: 400; letter-spacing: -.025em; }
+.tt-card { margin-top: 13px; padding: 14px 15px 40px 13px; border-radius: 13px; background: #fff; }
+.tt-card-head { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.tt-card-head h2 { overflow-wrap: anywhere; font-size: 17px; font-weight: 700; }
+.tt-card-head span { flex: none; color: #606060; font-size: 14px; }
+.tt-page .tt-empty { margin: 32px 0 8px; color: #686868; font-size: 14px; text-align: center; }
+.tt-empty button { margin-top: 12px; }
+.tt-grid {
+  --tt-time: 30px;
+  --tt-row: clamp(41px, 5.5dvh, 47px);
+  margin-top: 16px;
+  padding-left: var(--tt-time);
+}
+.tt-days { display: grid; grid-template-columns: repeat(7, 1fr); padding-bottom: 8px; color: #5f5f5f; font-size: 11px; font-weight: 500; text-align: center; }
+.tt-body { position: relative; }
+.tt-cells {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, #e3e3e3 1px, transparent 1px), linear-gradient(to bottom, #e3e3e3 1px, transparent 1px);
+  background-size: calc(100% / 7) var(--tt-row);
+  box-shadow: inset -1px -1px #e3e3e3;
+}
+.tt-hour {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  color: #737373;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tt-block {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 3px;
+  padding: 6px 1px 0;
+  border: 0;
+  border-radius: 4px;
+  color: #2c2c2c;
+  font-size: clamp(9px, 2.35vw, 10px);
+  line-height: 1.32;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.tt-block strong { max-width: 100%; font-weight: 500; }
+.tt-block:focus-visible { z-index: 1; outline-offset: 0; }
+.tt-block:active { filter: brightness(.96); }
+.tt-block--long { justify-content: center; gap: 6px; padding-top: 0; }
+.tt-block--long strong { font-weight: 700; }
+.tt-block small { color: #47403e; font-size: inherit; font-variant-numeric: tabular-nums; }
+.tt-page .tt-manage-footer { padding: 8px var(--tt-gutter) max(36px, calc(env(safe-area-inset-bottom, 0px) + 8px)); }
+.tt-page .export-button { height: 52px; border-radius: 13px; background: var(--tt-accent); font-weight: 500; }
+.tt-page .export-button:active { background: #a74632; }
+.tt-page .tt-outline-button { color: var(--tt-accent); border-color: var(--tt-accent); }
+@media (max-width: 360px) {
+  .tt-card { padding-inline: 9px; }
+  .tt-page .tt-heading p { font-size: 13px; }
+}
+@media (max-height: 600px) {
+  .tt-page .tt-manage-footer { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Upload and confirmation screens from the existing timetable flow. */
+.tt-upload-scroll .tt-drop { flex: 1 0 360px; }
+.tt-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; padding: 0; overflow: hidden; border: 1px solid #dddddd; border-radius: 17px; background: #fff; color: #6a6a6a; font-size: 15px; font-weight: 500; }
+.tt-drop-icon { display: grid; color: #d34d3e; }
+.tt-drop--filled { padding: 10px; background: #fafafa; }
+.tt-drop--filled img { display: block; max-width: 100%; max-height: 100%; min-height: 0; flex: 1 1 0; object-fit: contain; border-radius: 8px; }
+.tt-drop:active { background: #f7f7f7; }
+.tt-list { display: flex; flex-direction: column; gap: 12px; margin: 22px 0 0; padding: 0; list-style: none; }
+.tt-item { position: relative; display: flex; align-items: center; min-height: 75px; padding: 12px 18px 12px 34px; border-radius: 12px; background: #fff; box-shadow: 2px 2px 5.2px 0 #cfcfcf33; }
+.tt-item > i { position: absolute; left: 16px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; }
+.tt-item > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tt-item strong { color: #1d1d1d; font-size: 15px; font-weight: 500; }
+.tt-item small { color: #555; font-size: 16px; font-weight: 400; letter-spacing: .01em; }
+.tt-notes { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #fff4f2; color: #8a3a30; font-size: 13px; }
+.tt-notes strong { display: block; margin-bottom: 4px; font-weight: 700; }
+.tt-footer { flex-direction: column; gap: 10px; }
+.tt-outline-button { width: 100%; height: 46px; border: 1px solid #d34d3e; border-radius: 14px; background: #fff; color: #d34d3e; font-size: 16px; font-weight: 500; }
+.tt-outline-button:disabled { opacity: .5; }
+.tt-page .export-button svg { flex-shrink: 0; }
+.detail-scroll--fade.tt-confirm-scroll { padding-bottom: calc(131px + 56px + 12px + env(safe-area-inset-bottom, 0px)); }
