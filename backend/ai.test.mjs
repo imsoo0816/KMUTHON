@@ -14,6 +14,9 @@ test('AI client sends image data and extracts the Responses API message', async 
   assert.equal(received.body.input[0].content[1].image_url, 'data:image/png;base64,YWJj');
   assert.equal(await client.summarize('자료'), '판서 내용');
   assert.match(received.body.input[0].content[0].text, /자료/);
+  await client.analyzeTimetable(Buffer.from('abc'), 'image/png');
+  assert.equal(received.body.text.format.type, 'json_schema');
+  assert.equal(received.body.text.format.strict, true);
 });
 
 test('AI client rejects missing configuration and incomplete output', async () => {

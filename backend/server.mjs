@@ -11,6 +11,8 @@ const root = process.env.DATA_DIR || fileURLToPath(new URL('./data/', import.met
 await mkdir(join(root, 'photos'), { recursive: true });
 const db = new DatabaseSync(join(root, 'archive.sqlite'));
 db.exec(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
+// Existing local demo databases were created before the optional profile name.
+if (!db.prepare('PRAGMA table_info(settings)').all().some(column => column.name === 'displayName')) db.exec('ALTER TABLE settings ADD COLUMN displayName TEXT');
 // A process restart interrupts in-flight work; users can explicitly retry it.
 db.exec("UPDATE photos SET analysisStatus='failed' WHERE analysisStatus='processing'");
 const ai = createAiClient({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL });
@@ -88,16 +90,58 @@ async function body(req, limit = 1024 * 1024) { const chunks = []; let size = 0;
 async function json(req) { try { return JSON.parse((await body(req)).toString('utf8')); } catch (e) { if (e.status) throw e; throw problem(400, 'INVALID_REQUEST', 'JSON 요청을 확인해 주세요.'); } }
 function imageMime(b) { if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'; if (b.length >= 8 && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png'; if (b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP') return 'image/webp'; return null; }
 const bad = message => problem(400, 'INVALID_REQUEST', message);
+function validateTimetable(courses) {
+  if (!Array.isArray(courses) || courses.length < 1 || courses.length > 30) throw bad('수업은 1개 이상 30개 이하로 입력해 주세요.');
+  const names = new Set();
+  return courses.map(c => {
+    if (!c || typeof c.name !== 'string' || !c.name.trim() || c.name.trim().length > 100) throw bad('과목명을 확인해 주세요.');
+    const name = c.name.trim();
+    if (names.has(name)) throw bad('같은 이름의 과목은 하나로 합쳐 주세요.');
+    names.add(name);
+    if (!Array.isArray(c.schedules) || !c.schedules.length || c.schedules.length > 14 || c.schedules.some(s => !s || !validSchedule(s))) throw problem(400, 'INVALID_SCHEDULE', '각 과목의 요일과 수업 시간을 확인해 주세요.');
+    const slots = new Set();
+    for (const s of c.schedules) { const key = `${s.weekday}:${s.startTime}:${s.endTime}`; if (slots.has(key)) throw problem(400, 'INVALID_SCHEDULE', '중복된 수업 시간을 확인해 주세요.'); slots.add(key); }
+    return { name, schedules: c.schedules.map(({weekday,startTime,endTime}) => ({weekday,startTime,endTime})) };
+  });
+}
+function recordedDates(photos, timezone) { return [...new Set(photos.filter(p => p.capturedAt).map(p => localDateTime(p.capturedAt, timezone).date))].sort(); }
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost'); const path = url.pathname; const method = req.method; let m;
   if (method === 'GET' && path === '/api/health') return respond(res, 200, { status: 'ok' });
-  if (method === 'GET' && path === '/api/me') { const s = one('SELECT * FROM settings WHERE id=1'); return respond(res, 200, { id: 'demo', defaultExportMethod: s.defaultExportMethod, onboardingCompleted: Boolean(s.onboardingCompleted) }); }
+  if (method === 'GET' && path === '/api/me') { const s = one('SELECT * FROM settings WHERE id=1'); return respond(res, 200, { id: 'demo', name: s.displayName, defaultExportMethod: s.defaultExportMethod, onboardingCompleted: Boolean(s.onboardingCompleted) }); }
   if (method === 'PATCH' && path === '/api/me/settings') { const b = await json(req); if (!['copy','txt','ai_prompt'].includes(b.defaultExportMethod)) throw bad('내보내기 방식을 확인해 주세요.'); run('UPDATE settings SET defaultExportMethod=? WHERE id=1', b.defaultExportMethod); return respond(res, 200, { defaultExportMethod: b.defaultExportMethod }); }
   if (method === 'POST' && path === '/api/onboarding/complete') { if (!one('SELECT id FROM semesters LIMIT 1') || !one('SELECT id FROM schedules LIMIT 1')) throw bad('학기와 시간표를 먼저 등록해 주세요.'); run('UPDATE settings SET onboardingCompleted=1 WHERE id=1'); return respond(res, 200, { onboardingCompleted: true }); }
   if (path === '/api/semesters' && method === 'GET') return respond(res, 200, q('SELECT * FROM semesters ORDER BY startDate DESC'));
   if (path === '/api/semesters' && method === 'POST') { const b = await json(req); b.timezone ||= 'Asia/Seoul'; if (!validSemester(b)) throw bad('학기 정보를 확인해 주세요.'); const id = randomUUID(); run('INSERT INTO semesters VALUES(?,?,?,?,?)', id, b.name.trim(), b.startDate, b.endDate, b.timezone); return respond(res, 201, semester(id)); }
   if ((m = path.match(/^\/api\/semesters\/([^/]+)$/)) && method === 'PATCH') { const old = semester(m[1]); const b = await json(req); const next = { ...old, ...b }; if (!validSemester(next)) throw bad('학기 정보를 확인해 주세요.'); if ((old.startDate !== next.startDate || old.endDate !== next.endDate || old.timezone !== next.timezone) && one('SELECT id FROM photos WHERE semesterId=? LIMIT 1', old.id)) throw problem(409, 'SEMESTER_HAS_PHOTOS', '사진이 있는 학기의 날짜와 시간대는 변경할 수 없습니다.'); run('UPDATE semesters SET name=?,startDate=?,endDate=?,timezone=? WHERE id=?', next.name.trim(), next.startDate, next.endDate, next.timezone, old.id); return respond(res, 200, semester(old.id)); }
+  if ((m = path.match(/^\/api\/semesters\/([^/]+)\/timetable\/analysis$/)) && method === 'POST') {
+    semester(m[1]); if (!ai) throw problem(503, 'ANALYSIS_UNAVAILABLE', '이미지 분석 서비스가 아직 설정되지 않았습니다.');
+    const bytes = await body(req, 12 * 1024 * 1024); let form;
+    try { form = await new Request('http://localhost', { method: 'POST', headers: { 'content-type': req.headers['content-type'] || '' }, body: bytes }).formData(); } catch { throw bad('multipart/form-data 요청을 확인해 주세요.'); }
+    const file = form.get('file'); if (!file || typeof file.arrayBuffer !== 'function') throw bad('시간표 이미지가 필요합니다.');
+    const image = Buffer.from(await file.arrayBuffer()); const mime = imageMime(image);
+    if (!mime || image.length > 10 * 1024 * 1024) throw problem(400, 'UNSUPPORTED_IMAGE', '10MB 이하의 JPEG, PNG, WebP 이미지를 선택해 주세요.');
+    let result; try { result = JSON.parse(await ai.analyzeTimetable(image, mime)); } catch(e) { console.error('Timetable analysis failed:', e.message); throw problem(502, 'ANALYSIS_FAILED', '시간표를 분석하지 못했습니다. 다시 시도해 주세요.'); }
+    if (!result || !Array.isArray(result.courses) || !Array.isArray(result.unreadableNotes) || result.unreadableNotes.some(n => typeof n !== 'string')) throw problem(502, 'ANALYSIS_FAILED', '시간표 분석 결과를 확인하지 못했습니다.');
+    try { if (result.courses.length) validateTimetable(result.courses); } catch { throw problem(502, 'ANALYSIS_FAILED', '시간표 분석 결과를 확인하지 못했습니다.'); }
+    return respond(res, 200, { courses: result.courses, unreadableNotes: result.unreadableNotes });
+  }
+  if ((m = path.match(/^\/api\/semesters\/([^/]+)\/timetable\/confirm$/)) && method === 'POST') {
+    const s = semester(m[1]); const b = await json(req); const courses = validateTimetable(b.courses);
+    const existing = q('SELECT * FROM courses WHERE semesterId=?', s.id); const seen = new Set();
+    for (const c of existing) { if (seen.has(c.name)) throw problem(409, 'DUPLICATE_COURSE_NAME', '같은 이름의 기존 과목을 정리한 뒤 다시 시도해 주세요.'); seen.add(c.name); }
+    db.exec('BEGIN');
+    try {
+      run('DELETE FROM schedules WHERE courseId IN (SELECT id FROM courses WHERE semesterId=?)', s.id);
+      for (const c of courses) {
+        let match = existing.find(e => e.name === c.name); if (!match) { match = { id: randomUUID() }; run('INSERT INTO courses VALUES(?,?,?)', match.id, s.id, c.name); }
+        for (const slot of c.schedules) run('INSERT INTO schedules VALUES(?,?,?,?,?)', randomUUID(), match.id, slot.weekday, slot.startTime, slot.endTime);
+      }
+      db.exec('COMMIT');
+    } catch(e) { db.exec('ROLLBACK'); throw e; }
+    return respond(res, 200, { courses: q('SELECT * FROM courses WHERE semesterId=? ORDER BY name', s.id), scheduleCount: courses.reduce((n,c) => n + c.schedules.length, 0) });
+  }
   if ((m = path.match(/^\/api\/semesters\/([^/]+)\/courses$/))) { semester(m[1]); if (method === 'GET') return respond(res, 200, q('SELECT * FROM courses WHERE semesterId=? ORDER BY name', m[1])); if (method === 'POST') { const b = await json(req); if (typeof b.name !== 'string' || !b.name.trim()) throw bad('과목명을 입력해 주세요.'); const id = randomUUID(); run('INSERT INTO courses VALUES(?,?,?)', id, m[1], b.name.trim()); return respond(res, 201, course(id)); } }
   if ((m = path.match(/^\/api\/courses\/([^/]+)$/)) && method === 'GET') { const c = course(m[1]); return respond(res, 200, { ...c, schedules: q('SELECT * FROM schedules WHERE courseId=? ORDER BY weekday,startTime', c.id) }); }
   if ((m = path.match(/^\/api\/courses\/([^/]+)$/)) && method === 'PATCH') { const c = course(m[1]); const b = await json(req); if (typeof b.name !== 'string' || !b.name.trim()) throw bad('과목명을 입력해 주세요.'); run('UPDATE courses SET name=? WHERE id=?', b.name.trim(), c.id); return respond(res, 200, course(c.id)); }
@@ -149,7 +193,7 @@ async function handle(req, res) {
     summaryJobs.set(key, { version: before, promise });
     try { return respond(res, 200, await promise); } finally { summaryJobs.delete(key); }
   }
-  if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks(?:\/(\d+))?$/)) && method === 'GET') { const c = course(m[1]); const s = semester(c.semesterId); const rows = q('SELECT * FROM photos WHERE courseId=? ORDER BY capturedAt IS NULL, capturedAt, uploadedAt, id', c.id); if (m[2]) { const w = weekBounds(s, Number(m[2])); const photos = rows.filter(p => p.weekNumber === w.weekNumber).map(photoView); const analysisCounts = { completed: 0, pending: 0, processing: 0, failed: 0 }; for (const p of photos) analysisCounts[p.analysisStatus]++; return respond(res, 200, { courseId: c.id, courseName: c.name, ...w, photoCount: photos.length, contentVersion: version(c.id, w.weekNumber), analysisCounts, photos, summary: summaryFor(c.id, w.weekNumber) }); } const last = weekForDate(s, s.endDate).weekNumber; return respond(res, 200, Array.from({ length: last }, (_, i) => { const w = weekBounds(s, i + 1); return { ...w, photoCount: rows.filter(p => p.weekNumber === i + 1).length, summaryStatus: summaryFor(c.id, i + 1).status }; })); }
+  if ((m = path.match(/^\/api\/courses\/([^/]+)\/weeks(?:\/(\d+))?$/)) && method === 'GET') { const c = course(m[1]); const s = semester(c.semesterId); const rows = q('SELECT * FROM photos WHERE courseId=? ORDER BY capturedAt IS NULL, capturedAt, uploadedAt, id', c.id); if (m[2]) { const w = weekBounds(s, Number(m[2])); const photos = rows.filter(p => p.weekNumber === w.weekNumber).map(photoView); const analysisCounts = { completed: 0, pending: 0, processing: 0, failed: 0 }; for (const p of photos) analysisCounts[p.analysisStatus]++; return respond(res, 200, { courseId: c.id, courseName: c.name, ...w, recordedDates: recordedDates(photos, s.timezone), photoCount: photos.length, contentVersion: version(c.id, w.weekNumber), analysisCounts, photos, summary: summaryFor(c.id, w.weekNumber) }); } const last = weekForDate(s, s.endDate).weekNumber; return respond(res, 200, Array.from({ length: last }, (_, i) => { const w = weekBounds(s, i + 1); const photos = rows.filter(p => p.weekNumber === i + 1); return { ...w, recordedDates: recordedDates(photos, s.timezone), photoCount: photos.length, summaryStatus: summaryFor(c.id, i + 1).status }; })); }
   throw missing();
 }
 const allowedOrigins = new Set((process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
