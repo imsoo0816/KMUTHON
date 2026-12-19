@@ -54,7 +54,7 @@ function App() {
   function logout() { sessionStorage.setItem('demo-logged-out', '1'); reset({ page: 'auth' }); notify('로그아웃했어요.'); }
   if (!ready || !settings) return <main className="boot"><ErrorNotice message={error} />{error ? <Button onClick={() => location.reload()}>다시 연결</Button> : <p>아카이브를 불러오는 중이에요.</p>}</main>;
   const { page } = route;
-  const tab = ['archive','course','week','photos','import','classify'].includes(page) ? 'archive' : page === 'camera' ? 'camera' : ['settings','schedule','course-settings','semester-settings','preference-settings'].includes(page) ? 'settings' : null;
+  const tab = ['archive','course','week','photos','import','classify'].includes(page) ? 'archive' : page === 'camera' ? 'camera' : ['settings','schedule','timetable-upload','course-settings','semester-settings','preference-settings'].includes(page) ? 'settings' : null;
   let screen: React.ReactNode;
   if (['auth','semester','timetable','course-form','preference'].includes(page)) screen = <Onboarding route={route} />;
   else if (page === 'camera') screen = <CameraPage />;
@@ -68,12 +68,12 @@ function App() {
     <div className="app-frame app-frame--home"><HomePage /></div>
   </AppContext.Provider>;
   return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
-    <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' || page === 'import' || page === 'classify' ? 'app-frame--detail' : ''}`}>
+    <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' || page === 'import' || page === 'classify' || page === 'schedule' || page === 'timetable-upload' ? 'app-frame--detail' : ''}`}>
       <StatusBar />
       <main className="screen" key={JSON.stringify(route)}>{screen}</main>
       {page === 'camera' && <CameraTabBar onSelect={next => reset({ page: next })} />}
       {tab === 'archive' && !['course','week','photos','import','classify'].includes(page) && <ArchiveTabBar onSelect={next => reset({ page: next })} />}
-      {tab === 'settings' && <ArchiveTabBar active="settings" onSelect={next => reset({ page: next })} />}
+      {tab === 'settings' && page !== 'schedule' && page !== 'timetable-upload' && <ArchiveTabBar active="settings" onSelect={next => reset({ page: next })} />}
       {toast && page !== 'camera' && <div className="toast" role="status">{toast}</div>}
     </div>
   </AppContext.Provider>;
