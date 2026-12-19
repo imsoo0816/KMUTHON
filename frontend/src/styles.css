@@ -272,6 +272,8 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .app-frame--archive .screen { padding: 0 clamp(16px, 6.8vw, 27px) 0 clamp(16px, 7vw, 28px); overflow-x: hidden; }
 .app-frame--archive .archive-tabbar { margin-top: -22px; z-index: 1; }
 .app-frame--archive .gallery { padding-bottom: 32px; }
+/* The tab bar overlaps the list by 22px plus its 29px fade; leave room so the last course card scrolls fully clear. */
+.app-frame--archive .course-list { padding-bottom: 54px; }
 .archive-page { gap: 16px; padding-top: clamp(8px, 3dvh, 22px); }
 .archive-heading { display: flex; flex-direction: column; gap: 6.65px; margin: 0 0 7.75px 1px; line-height: 1.42; letter-spacing: .01em; }
 .archive-heading h1 { margin: 0; font-size: 24px; font-weight: 700; color: #000; }
