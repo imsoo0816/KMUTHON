@@ -11,19 +11,26 @@ import shutterRing from '../assets/camera/shutter-ring.svg';
 import shutterButton from '../assets/camera/shutter-button.svg';
 import shutterButtonPressed from '../assets/camera/shutter-button-pressed.svg';
 
+import { CameraSaveToast, type SaveStatus } from '../components/CameraSaveToast';
 import { weekdays, type Course, type CurrentClass, type Photo, type Week } from '../lib/types';
 
 interface Shot { file: Blob; id: string; at: string }
 /** Where to save. null lets the server classify by the capture time. */
 interface Target { courseId: string; week: number; manual: boolean }
+/** How long the "저장되었습니다" notice stays (spec §4.3: about 2 seconds). */
+const SAVED_NOTICE_MS = 2000;
+function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify, go, toast } = useApp();
+  const { semester, notify, go } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [cameraState, setCameraState] = useState<'idle' | 'ready' | 'denied'>('idle');
   const [pressed, setPressed] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null);
+  const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(statusTimer.current), []);
   const [current, setCurrent] = useState<CurrentClass>();
   const [classError, setClassError] = useState('');
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
@@ -103,12 +110,22 @@ export function CameraPage() {
     setRecent(photo); setRetry(null); setRevision(n => n + 1);
     if (target?.manual) setManualCount(n => n + 1);
     else void refreshClass();
+    // Shown on the camera as the Figma "저장 완료" notice; the app toast covers leaving the tab mid-save.
+    showStatus({ kind: 'saved', label: classLabel(name, photo.weekNumber) }, SAVED_NOTICE_MS);
     notify(`${name ? `${name} · ` : ''}${photo.weekNumber}주차에 저장했어요.`);
+  }
+  function showStatus(next: SaveStatus | null, hideAfterMs?: number) {
+    clearTimeout(statusTimer.current); setSaveStatus(next);
+    if (hideAfterMs) statusTimer.current = setTimeout(() => setSaveStatus(null), hideAfterMs);
   }
   /** Upload one shot and turn each failure into the matching next step (spec §4.3, §8.5). */
   async function attempt(shot: Shot, target: Target | null): Promise<void> {
+    // Without a target the server places the shot by its capture time, so the class is not known yet.
+    const name = target ? courses.data?.find(c => c.id === target.courseId)?.name || (auto?.course.id === target.courseId ? auto.course.name : '') : '';
+    showStatus({ kind: 'saving', label: target ? classLabel(name, target.week) : '' });
     try { saved(await send(shot, target), target); }
     catch (e) {
+      showStatus(null);
       const kind = uploadFailure(e);
       if (kind === 'reclassify' && target && !target.manual) {
         // The class changed since the screen was loaded: save where the capture time belongs.
@@ -147,7 +164,7 @@ export function CameraPage() {
       void action.run(() => attempt(retry, target));
     }
   }
-  /** Figma "카메라 - 셔터 누를 때": red while held, and while the shot is uploading. */
+  /** Figma "카메라 - 셔터 누를 때": red while held. While the shot uploads the shutter is gray again ("카메라 - 저장 중"). */
   function pressShutter() {
     setPressed(true);
     // The button can become disabled while held, so release on the window, not the button.
@@ -159,7 +176,7 @@ export function CameraPage() {
     const canvas = document.createElement('canvas');
     canvas.width = video.current.videoWidth; canvas.height = video.current.videoHeight;
     canvas.getContext('2d')?.drawImage(video.current, 0, 0);
-    canvas.toBlob(blob => { if (blob) void savePhoto(blob); else notify('촬영하지 못했어요. 다시 시도해 주세요.'); }, 'image/jpeg', 0.92);
+    canvas.toBlob(blob => { if (blob) void savePhoto(blob); else action.setError('촬영하지 못했어요. 다시 시도해 주세요.'); }, 'image/jpeg', 0.92);
   }
   if (!semester) return <Notice>먼저 학기와 시간표를 등록해 주세요.</Notice>;
   const count = manual ? manualCount : auto?.sessionPhotoCount || 0;
@@ -190,13 +207,13 @@ export function CameraPage() {
         {!selectedId && !classError && <p className="camera-hint">촬영하기 전에 저장할 과목을 선택해 주세요.</p>}
         {retry && !action.busy && <Button variant="secondary" className="camera-retry" onClick={() => void savePhoto(retry.file, retry.id, retry.at)}>저장 다시 시도</Button>}
       </div>
-      {toast && <div className="camera-toast" role="status">✓　{toast}<small>계속해서 촬영할 수 있어요.</small></div>}
+      {saveStatus && <CameraSaveToast {...saveStatus} />}
     </div>
     <div className="camera-controls">
       <button type="button" className="recent-button" aria-label="최근 촬영 보기" onClick={() => setSheet('recent')}>
         {recent && <img src={imageUrl(recent.thumbnailUrl || recent.imageUrl)} alt="" />}
       </button>
-      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || action.busy || undefined} disabled={!selectedId || action.busy} onClick={shutter}
+      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || undefined} disabled={!selectedId || action.busy} onClick={shutter}
         onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
         <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />
         <img className="shutter-button" src={shutterButton} alt="" width={65} height={65} />

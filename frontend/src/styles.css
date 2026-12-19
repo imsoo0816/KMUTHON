@@ -136,7 +136,9 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 /* Pressed (Figma "카메라 - 셔터 누를 때"): the inner circle turns red; also kept while the shot uploads. */
 .shutter-button--pressed { visibility: hidden; }
 .shutter[data-pressed] .shutter-button--pressed, .shutter:active:not(:disabled) .shutter-button--pressed { visibility: visible; }
-.shutter:disabled:not([aria-busy="true"]) { opacity: .45; }
+.shutter:disabled { opacity: .45; }
+/* Saving keeps the shutter looking normal (Figma "카메라 - 저장 중"); it is only locked to avoid double saves. */
+.shutter[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
 .count { justify-self: center; transform: translateX(15.5px); display: flex; flex-direction: column; align-items: center; line-height: 1.42; letter-spacing: .01em; }
 .count small { color: #d2d2d2; font-size: 14px; font-weight: 500; }
 .count strong { font-size: 24px; font-weight: 700; }
@@ -181,8 +183,15 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .heading h1 { font-weight: 700; }
-.camera-toast { position: absolute; z-index: 3; bottom: 10px; left: 10px; right: 10px; background: #242424f2; padding: 12px; border-radius: 9px; color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
-.camera-toast small { display: block; margin-top: 5px; color: #d0d2d4; font-size: 11px; font-weight: 400; }
+/* Save notice over the preview — Figma "카메라 - 저장 중" / "카메라 - 저장 완료". */
+.camera-save-toast { position: absolute; z-index: 3; left: 11px; right: 10px; bottom: 10px; min-height: 46px; display: flex; align-items: center; gap: 10.65px; padding: 8px 12px 8px 17px; background: #242424; border: 1px solid #fff; border-radius: 10px; color: #fff; pointer-events: none; }
+.camera-save-toast p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.42; letter-spacing: .01em; }
+.camera-save-toast strong { font-weight: 700; }
+.camera-save-toast-icon { position: relative; flex-shrink: 0; width: 23.3466px; height: 23.3466px; }
+.camera-save-toast-icon img { position: absolute; display: block; }
+.camera-save-toast-icon > img:first-child { inset: 0; }
+.camera-save-toast-dots { left: 3.95px; top: 10px; }
+.camera-save-toast-check { left: 6px; top: 7px; }
 
 
 /* Safari uses the available viewport, including when its toolbar changes. */
