@@ -395,9 +395,10 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .export-button:disabled { opacity: .5; }
 
 /* Export sheet — Figma "내보내기 화면". Reuses the camera course sheet shell; the button stays at the bottom. */
+/* Figma: the sheet starts 158px below the top of the frame; content that does not fit scrolls inside it. */
 .export-sheet { height: calc(100% - 158px); max-height: none; background: #f7f7f7; }
 .export-sheet-handle { margin: 17px 0 0; }
-.export-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 23px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
+.export-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 23px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
 .export-sheet-body > * { flex-shrink: 0; }
 .export-sheet-body h2, .export-sheet-body h3, .export-sheet-body p { margin: 0; }
 .export-sheet-body h2 { margin-left: 4px; color: #000; font-size: 22px; font-weight: 700; }
@@ -411,7 +412,18 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .export-switch button { min-width: 0; padding: 0; border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
 .export-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
 .export-box { display: block; width: 100%; padding: 16px 18px 16px 17px; border: 1px solid #e9e9e9; border-radius: 14px; background: #fff; color: #000; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; resize: none; }
-.export-preview { flex-shrink: 0; min-height: 174px; overflow: hidden; resize: none; white-space: pre-wrap; }
+/* The preview grows with its text; the sheet body scrolls when everything does not fit. */
+.export-sheet-body > .export-preview { flex: none; min-height: 174px; overflow: hidden; resize: none; white-space: pre-wrap; }
+/* Thin rounded gray scrollbar on the sheet, shown only while scrolling (Chrome/Safari draw it with ::-webkit-scrollbar). */
+.export-sheet-body { scrollbar-width: auto; scrollbar-color: auto; }
+.export-sheet-body::-webkit-scrollbar { display: block; width: 10px; height: 0; }
+.export-sheet-body::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
+.export-sheet-body::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 10px; background: transparent; background-clip: padding-box; }
+.export-sheet-body.is-scrolling::-webkit-scrollbar-thumb { background-color: #b5b5b5; }
+@supports (-moz-appearance: none) {
+  .export-sheet-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .export-sheet-body.is-scrolling { scrollbar-color: #b5b5b5 transparent; }
+}
 .export-custom { height: 72px; margin-top: 8px; }
 .export-custom::placeholder { color: #9a9a9a; }
 .export-check { display: flex; align-items: center; gap: 6px; margin: 10px 0 0 4px; color: #5d5d5d; font-size: 12px; font-weight: 500; }
