@@ -9,13 +9,18 @@ import chevronIcon from '../assets/archive/chevron-right.svg';
 /** The six folder colors of the Figma course lists, used in order and repeated. */
 const folders = [folder1, folder2, folder3, folder4, folder5, folder6];
 
+/** Use the same archive ordering for the list and course detail. */
+export function courseFolderIcon(index: number): string | undefined {
+  return index >= 0 ? folders[index % folders.length] : undefined;
+}
+
 /**
  * One course row — Figma "아카이브 - 주차별 보기" and the camera course sheet.
  * `index` is the course's place in the name-sorted course list, so a course keeps its color on every screen.
  */
 export function CourseFolderCard({ index, name, detail, current, onClick }: { index: number; name: string; detail: string; current?: boolean; onClick: () => void }) {
   return <button type="button" className="course-card" aria-current={current || undefined} onClick={onClick}>
-    <img className="course-card-folder" src={folders[index % folders.length]} alt="" width={44} height={44} />
+    <img className="course-card-folder" src={courseFolderIcon(index)} alt="" width={44} height={44} />
     <span className="course-card-text">
       <strong>{name}</strong>
       <small>{detail}</small>
