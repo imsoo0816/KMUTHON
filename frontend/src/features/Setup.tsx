@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, Row } from '../components/ui';
 import { Dropdown } from '../components/Dropdown';
 import { SettingsHome } from './SettingsHome';
+import { TimetableManage, TimetableUpload } from './TimetableSettings';
 import { get, patch, post, remove } from '../lib/api';
 import { useApp, type Route } from '../lib/app-context';
 import { defaultSemester } from '../lib/dates';
@@ -84,15 +85,15 @@ function CourseForm({ route }: { route: Route }) {
   const existing = useResource(async () => route.courseId ? get<CourseDetail>('/courses/' + route.courseId) : null, [route.courseId]);
   if (route.courseId && existing.loading) return <p>불러오는 중이에요.</p>;
   if (existing.error) return <ErrorNotice message={existing.error} />;
-  return <CourseEditor key={route.courseId || 'new'} course={existing.data || null} semester={semester} done={() => { notify('과목을 저장했어요.'); back(); }} />;
+  return <CourseEditor key={route.courseId || 'new'} course={existing.data || null} initialScheduleId={route.scheduleId} semester={semester} done={() => { notify('과목을 저장했어요.'); back(); }} />;
 }
-function CourseEditor({ course, semester, done }: { course: CourseDetail | null; semester: Semester | null; done: () => void }) {
+function CourseEditor({ course, initialScheduleId, semester, done }: { course: CourseDetail | null; initialScheduleId?: string; semester: Semester | null; done: () => void }) {
   const { back } = useApp(); const action = useAction();
   // If the course was created but saving its class time failed, a retry must not create the course again.
   const created = useRef<string | null>(null);
   const [name, setName] = useState(course?.name || '');
-  const [scheduleId, setScheduleId] = useState(course?.schedules[0]?.id || '');
-  const first = course?.schedules[0];
+  const first = course?.schedules.find(s => s.id === initialScheduleId) ?? course?.schedules[0];
+  const [scheduleId, setScheduleId] = useState(first?.id || '');
   const [slot, setSlot] = useState({ weekday: first?.weekday || 1, startTime: first?.startTime || '10:00', endTime: first?.endTime || '12:00' });
   function selectSlot(s: Schedule) { setScheduleId(s.id); setSlot({ weekday: s.weekday, startTime: s.startTime, endTime: s.endTime }); }
   function save(e: FormEvent) {
@@ -149,7 +150,8 @@ export function Onboarding({ route }: { route: Route }) {
   return <Preference />;
 }
 export function SettingsPage({ route }: { route: Route }) {
-  if (route.page === 'schedule') return <Timetable settings />;
+  if (route.page === 'schedule') return <TimetableManage />;
+  if (route.page === 'timetable-upload') return <TimetableUpload />;
   if (route.page === 'course-settings') return <Timetable settings title="과목 관리" />;
   if (route.page === 'semester-settings') return <SemesterForm editing />;
   if (route.page === 'preference-settings') return <Preference editing />;

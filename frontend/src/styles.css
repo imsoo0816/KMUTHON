@@ -583,11 +583,39 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 
 /* Home screen — Figma "홈 화면" (69:7392). The wallpaper is the design's own render; the widget on it is live.
    --u is one Figma px, so the widget scales with the frame width. */
-.app-frame--home { padding: 0 !important; background: #8d8d8d; }
+.app-frame--home { padding: 0; background: #8d8d8d; }
 .home { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: inline-size; --u: calc(100cqw / 402); user-select: none; -webkit-user-select: none; }
-.home-wallpaper { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: auto; pointer-events: none; }
+.home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./assets/home/home-screen.webp") center top / 100% auto no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  .app-frame--home {
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    background: linear-gradient(110deg, #c5bfbd, #d4cbc6 48%, #bbb6b5);
+  }
+  .home {
+    /* Clip the baked-in clock and island inside the safe area, even in full screen. */
+    --home-crop: calc(62 * var(--u));
+    width: min(100%, 140dvh);
+    align-self: center;
+  }
+  .home::before {
+    top: calc(-1 * var(--home-crop));
+    min-height: calc(710 * var(--u));
+    background: none;
+    /* Stretch only the empty band between the icons and dock in the 850 × 1850 image. */
+    box-sizing: border-box;
+    border: solid transparent;
+    border-width: calc(1088 * 402 / 850 * var(--u)) 0 calc(368 * 402 / 850 * var(--u));
+    border-image: url("./assets/home/home-screen.webp") 1088 0 368 fill stretch;
+  }
+}
 .home-widget {
-  position: absolute; left: calc(19.9 * var(--u)); top: calc(88.4 * var(--u)); width: calc(175.6 * var(--u)); height: calc(178.8 * var(--u));
+  position: absolute; left: calc(19.9 * var(--u)); top: calc(88.4 * var(--u) - var(--home-crop, 0px)); width: calc(175.6 * var(--u)); height: calc(178.8 * var(--u));
   padding: 0; border: 0; border-radius: calc(27 * var(--u)); color: #fff; text-align: left;
   background: radial-gradient(130% 110% at 100% 0%, #d85743 0%, #cd4738 45%, #c63e31 100%);
   font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
