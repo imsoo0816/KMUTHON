@@ -1,5 +1,5 @@
 import { isApiError } from './api';
-import type { CurrentClass } from './types';
+import type { CurrentClass, Schedule } from './types';
 
 // Capture flow rules (spec §4.3, §6.3) kept out of the screen so they can be unit tested.
 
@@ -36,6 +36,28 @@ export function msUntilClassEnd(current: CurrentClass | undefined, timeZone: str
   const now = zonedMinutes(at, timeZone);
   const diff = (h * 60 + m - now.minutes) * 60000 - now.seconds * 1000 - at.getMilliseconds();
   return diff > 0 ? diff : null;
+}
+
+const weekdayIndex: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+
+/**
+ * Milliseconds until the next class in the timetable starts (within the coming week), so the camera picks up
+ * a class the moment it begins instead of up to one polling interval later. Null when there is no timetable.
+ */
+export function msUntilNextClassStart(schedules: Pick<Schedule, 'weekday' | 'startTime'>[], timeZone: string, at = new Date()): number | null {
+  if (!schedules.length) return null;
+  const today = weekdayIndex[new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)];
+  const now = zonedMinutes(at, timeZone);
+  const nowMs = now.minutes * 60000 + now.seconds * 1000 + at.getMilliseconds();
+  let best: number | null = null;
+  for (const s of schedules) {
+    const [h, m] = s.startTime.split(':').map(Number);
+    let days = (s.weekday - today + 7) % 7;
+    let diff = days * 86400000 + (h * 60 + m) * 60000 - nowMs;
+    if (diff <= 0) { days += 7; diff += 7 * 86400000; }
+    if (best === null || diff < best) best = diff;
+  }
+  return best;
 }
 
 /** Local calendar date in the semester time zone, used to end a manual selection when the day changes. */

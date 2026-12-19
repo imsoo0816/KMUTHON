@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateInZone, galleryDateLabel, weekForDate } from './dates';
+import { chipDateLabel, dateInZone, galleryDateLabel, weekForDate } from './dates';
 
 const semester = { startDate: '2026-09-01', endDate: '2026-12-18' };
 describe('학기 주차 계산', () => {
@@ -24,5 +24,10 @@ describe('갤러리 날짜 제목', () => {
   });
   it('날짜가 아니면 그대로 둔다', () => {
     expect(galleryDateLabel('날짜 미확인')).toBe('날짜 미확인');
+  });
+});
+describe('주차 날짜 칩', () => {
+  it('날짜를 월·일·짧은 요일로 표시한다', () => {
+    expect(chipDateLabel('2026-09-14')).toBe('9월 14일 (월)');
   });
 });
