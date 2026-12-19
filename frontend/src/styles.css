@@ -296,7 +296,8 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 
 /* Archive gallery — Figma "아카이브 - 갤러리 보기". Gray boxes in Figma are board photo slots. */
 .gallery { display: flex; flex-direction: column; gap: 23px; margin: 1px 6px 0; }
-.gallery-filter { position: relative; display: flex; align-items: center; padding-bottom: 5px; border-bottom: 1px solid #c9c9c9; margin-bottom: -1px; }
+/* Course filter pill — Figma "아카이브 - 갤러리 보기" (82 × 26 white pill). */
+.gallery-filter { display: flex; margin: -8px 0 5px -6px; }
 .gallery-day { display: flex; flex-direction: column; gap: 7px; }
 .gallery-day h3 { margin: 0; color: #251818; font-size: 16px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; }
 /* Photos wrap inside the screen width; nothing scrolls sideways. Tiles keep Figma's 139 × 99 shape. */
@@ -460,7 +461,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 @media (prefers-reduced-motion: reduce) { .dropdown-menu { animation: none; } .dropdown-chevron { transition: none; } }
 /* Course sort ("최신순") and gallery course filter keep their Figma text styles. */
 .detail-sort .dropdown-trigger { color: #5d5d5d; font-size: 12px; font-weight: 600; }
-.gallery-filter-dropdown .dropdown-trigger { gap: 6px; color: #0b0a0a; font-size: 13px; font-weight: 600; }
+.gallery-filter-dropdown .dropdown-trigger { height: 26px; gap: 5.2px; padding: 0 12.4px 0 14px; border-radius: 18.5px; background: #fff; color: #575757; font-size: 11px; font-weight: 600; }
 /* Form rows (<Field>): full-width trigger with the chevron at the end. */
 .dropdown--field { display: flex; width: 100%; }
 .dropdown--field .dropdown-trigger { width: 100%; justify-content: space-between; gap: 8px; padding: 2px 0; color: var(--ink); font-size: 15px; text-align: left; }

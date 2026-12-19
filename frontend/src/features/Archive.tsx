@@ -16,7 +16,7 @@ import addPhotoIcon from '../assets/archive/add-photo.svg';
 import viewAllIcon from '../assets/archive/view-all-chevron.svg';
 import exportIcon from '../assets/archive/export.svg';
 import semesterIcon from '../assets/archive/semester-triangle.svg';
-import filterIcon from '../assets/archive/filter-triangle.svg';
+import filterChevron from '../assets/archive/gallery-filter-chevron.svg';
 import { type ArchiveCourse, type CourseDetail, type MaterialType, type Photo, type Week, type WeekDetail } from '../lib/types';
 
 const photoLabel = (i: number) => `판서 ${String(i + 1).padStart(2, '0')}`;
@@ -46,7 +46,7 @@ export function ArchivePage() {
       </div>}
     </> : <div className="gallery">
       <div className="gallery-filter">
-        <Dropdown label="과목 필터" className="gallery-filter-dropdown" value={filter} onChange={setFilter} icon={{ src: filterIcon, width: 7.9297, height: 7, className: 'flip' }}
+        <Dropdown label="과목 필터" className="gallery-filter-dropdown" value={filter} onChange={setFilter} icon={{ src: filterChevron, width: 9.2, height: 5.2 }}
           options={[{ value: '', label: '전체 과목' }, ...(courses.data || []).map(c => ({ value: c.id, label: c.name }))]} />
       </div>
       {photos.loading && <p className="muted">불러오는 중이에요.</p>}
