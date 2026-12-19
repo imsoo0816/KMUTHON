@@ -557,3 +557,24 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .import-radio img { position: absolute; inset: 0; display: block; }
 .import-radio .import-radio-dot { inset: 5px; }
 .import-sheet .export-sheet-body .export-sheet-sub { margin-top: 0; }
+
+/* Home screen — Figma "홈 화면" (69:7392). The wallpaper is the design's own render; the widget on it is live.
+   --u is one Figma px, so the widget scales with the frame width. */
+.app-frame--home { padding: 0 !important; background: #8d8d8d; }
+.home { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: inline-size; --u: calc(100cqw / 402); user-select: none; -webkit-user-select: none; }
+.home-wallpaper { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: auto; pointer-events: none; }
+.home-widget {
+  position: absolute; left: calc(19.9 * var(--u)); top: calc(88.4 * var(--u)); width: calc(175.6 * var(--u)); height: calc(178.8 * var(--u));
+  padding: 0; border: 0; border-radius: calc(27 * var(--u)); color: #fff; text-align: left;
+  background: radial-gradient(130% 110% at 100% 0%, #d85743 0%, #cd4738 45%, #c63e31 100%);
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: transform .15s ease;
+}
+.home-widget:active { transform: scale(.97); }
+.home-widget > span { position: absolute; left: calc(19.6 * var(--u)); right: calc(20 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-widget-label { top: calc(18.5 * var(--u)); font-size: calc(15.7 * var(--u)); font-weight: 600; line-height: 1.4; }
+.home-widget-course { top: calc(42.2 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 700; line-height: 1.4; letter-spacing: -.01em; }
+.home-widget-meta { top: calc(84.3 * var(--u)); font-size: calc(14.6 * var(--u)); font-weight: 400; line-height: 1.4; color: rgb(255 255 255 / .8); }
+.home-widget-rule { top: calc(114.2 * var(--u)); height: 1px; background: rgb(255 255 255 / .32); }
+.home-widget-action { top: calc(136.25 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.4; }
+.home-widget-camera { position: absolute; left: calc(119.1 * var(--u)); top: calc(124 * var(--u)); width: calc(41.6 * var(--u)); height: calc(41.6 * var(--u)); pointer-events: none; }
