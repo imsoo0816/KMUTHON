@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, Row } from '../components/ui';
 import { get, patch, post, remove } from '../lib/api';
 import { useApp, type Route } from '../lib/app-context';
@@ -36,7 +36,7 @@ function SemesterForm({ editing = false }: { editing?: boolean }) {
   const action = useAction();
   function save(e: FormEvent) {
     e.preventDefault();
-    if (form.endDate < form.startDate) return;
+    if (form.endDate < form.startDate) { action.setError('종강일은 개강일 이후여야 해요.'); return; }
     void action.run(async () => {
       if (semester) await patch<Semester>('/semesters/' + semester.id, form);
       else await post<Semester>('/semesters', form);
@@ -86,6 +86,8 @@ function CourseForm({ route }: { route: Route }) {
 }
 function CourseEditor({ course, semester, done }: { course: CourseDetail | null; semester: Semester | null; done: () => void }) {
   const { back } = useApp(); const action = useAction();
+  // If the course was created but saving its class time failed, a retry must not create the course again.
+  const created = useRef<string | null>(null);
   const [name, setName] = useState(course?.name || '');
   const [scheduleId, setScheduleId] = useState(course?.schedules[0]?.id || '');
   const first = course?.schedules[0];
@@ -95,7 +97,9 @@ function CourseEditor({ course, semester, done }: { course: CourseDetail | null;
     e.preventDefault(); if (!semester) return;
     void action.run(async () => {
       if (slot.endTime <= slot.startTime) throw new Error('종료 시간은 시작 시간 이후여야 해요.');
-      const c = course ? await patch<Course>('/courses/' + course.id, { name }) : await post<Course>('/semesters/' + semester.id + '/courses', { name });
+      const existingId = course?.id || created.current;
+      const c = existingId ? await patch<Course>('/courses/' + existingId, { name }) : await post<Course>('/semesters/' + semester.id + '/courses', { name });
+      created.current = course ? null : c.id;
       if (scheduleId) await patch('/schedules/' + scheduleId, slot);
       else await post('/courses/' + c.id + '/schedules', slot);
       done();

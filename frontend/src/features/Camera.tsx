@@ -2,9 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, ErrorNotice, Field, Notice, Sheet } from '../components/ui';
 import { get, imageUrl, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
+import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, uploadFailure } from '../lib/capture';
 import { useAction, useResource } from '../lib/hooks';
+import { createId } from '../lib/id';
 
 import { weekdays, type Course, type CurrentClass, type Photo, type Week } from '../lib/types';
+
+interface Shot { file: Blob; id: string; at: string }
+/** Where to save. null lets the server classify by the capture time. */
+interface Target { courseId: string; week: number; manual: boolean }
 
 export function CameraPage() {
   const { semester, notify, go, toast } = useApp();
@@ -14,14 +20,17 @@ export function CameraPage() {
   const [cameraState, setCameraState] = useState<'idle' | 'ready' | 'denied'>('idle');
   const [current, setCurrent] = useState<CurrentClass>();
   const [classError, setClassError] = useState('');
-  const [manual, setManual] = useState<{ courseId: string; week: number } | null>(null);
+  // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
+  const [manual, setManual] = useState<{ courseId: string; week: number; date: string } | null>(null);
   const [sheet, setSheet] = useState<'select' | 'recent' | null>(null);
   const [courseId, setCourseId] = useState('');
   const [week, setWeek] = useState(1);
   const [revision, setRevision] = useState(0);
   const [recent, setRecent] = useState<Photo | null>(null);
   const [manualCount, setManualCount] = useState(0);
-  const [retry, setRetry] = useState<{ file: Blob; id: string; at: string } | null>(null);
+  const [retry, setRetry] = useState<Shot | null>(null);
+  // The last shot could not be classified; save it once the user picks a course and week.
+  const [awaitingSelection, setAwaitingSelection] = useState(false);
   const action = useAction();
   const courses = useResource(() => semester ? get<Course[]>('/semesters/' + semester.id + '/courses') : Promise.resolve([]), [semester?.id]);
   const weeks = useResource(() => courseId ? get<Week[]>('/courses/' + courseId + '/weeks') : Promise.resolve([]), [courseId]);
@@ -35,6 +44,20 @@ export function CameraPage() {
   useEffect(() => {
     void refreshClass(); const timer = setInterval(() => void refreshClass(), 30000);
     return () => clearInterval(timer);
+  }, [refreshClass]);
+  // Re-check exactly when the current class ends so the header never shows a finished class.
+  useEffect(() => {
+    if (!semester) return;
+    const ms = msUntilClassEnd(current, semester.timezone);
+    if (ms === null) return;
+    const timer = setTimeout(() => void refreshClass(), ms + 1000);
+    return () => clearTimeout(timer);
+  }, [current, semester, refreshClass]);
+  // Returning to the app (phone unlocked, tab switched) can cross a class boundary.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshClass(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshClass]);
   useEffect(() => {
     if (!semester) return;
@@ -61,19 +84,62 @@ export function CameraPage() {
     setWeek(selectedWeek || (current?.status === 'needs_manual_selection' ? current.suggestedWeekNumber : null) || 1);
     setSheet('select');
   }
-  async function savePhoto(file: Blob, id: string = crypto.randomUUID(), at = new Date().toISOString()) {
-    if (!semester || !selectedId || !selectedWeek) return;
+  function send(shot: Shot, target: Target | null) {
+    const form = new FormData();
+    form.append('file', shot.file, shot.file.type === 'image/png' ? 'capture.png' : shot.file.type === 'image/webp' ? 'capture.webp' : 'capture.jpg');
+    const fields: Record<string, string> = { semesterId: semester!.id, source: 'camera', classification: target?.manual ? 'manual' : 'automatic', capturedAt: shot.at, clientRequestId: shot.id };
+    if (target) { fields.courseId = target.courseId; fields.weekNumber = String(target.week); }
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    return upload<Photo>(form);
+  }
+  function saved(photo: Photo, target: Target | null) {
+    const name = courses.data?.find(c => c.id === photo.courseId)?.name || (auto?.course.id === photo.courseId ? auto.course.name : '');
+    setRecent(photo); setRetry(null); setRevision(n => n + 1);
+    if (target?.manual) setManualCount(n => n + 1);
+    else void refreshClass();
+    notify(`${name ? `${name} · ` : ''}${photo.weekNumber}주차에 저장했어요.`);
+  }
+  /** Upload one shot and turn each failure into the matching next step (spec §4.3, §8.5). */
+  async function attempt(shot: Shot, target: Target | null): Promise<void> {
+    try { saved(await send(shot, target), target); }
+    catch (e) {
+      const kind = uploadFailure(e);
+      if (kind === 'reclassify' && target && !target.manual) {
+        // The class changed since the screen was loaded: save where the capture time belongs.
+        void refreshClass();
+        return attempt(shot, null);
+      }
+      if (kind === 'select') {
+        void refreshClass(); setManual(null); setAwaitingSelection(true); openSelection();
+        throw new Error(NEEDS_SELECTION_MESSAGE);
+      }
+      if (kind === 'discard') { setRetry(null); throw new Error(e instanceof Error && e.message ? e.message : DISCARD_MESSAGE); }
+      throw e; // network/server error: the retry button resends the same shot
+    }
+  }
+  async function savePhoto(file: Blob, id: string = createId(), at = new Date().toISOString()) {
+    if (!semester) return;
+    const shot = { file, id, at };
+    if (manual && manual.date !== localDate(new Date(at), semester.timezone)) {
+      // The day changed: the manual selection no longer applies.
+      setManual(null); setRetry(shot); setAwaitingSelection(true); void refreshClass(); openSelection();
+      action.setError(NEEDS_SELECTION_MESSAGE);
+      return;
+    }
+    if (!selectedId || !selectedWeek) return;
     await action.run(async () => {
-      setRetry({ file, id, at });
-      const form = new FormData();
-      form.append('file', file, file.type === 'image/png' ? 'capture.png' : 'capture.jpg');
-      for (const [k, v] of Object.entries({ semesterId: semester.id, source: 'camera', classification: manual ? 'manual' : 'automatic', courseId: selectedId, weekNumber: String(selectedWeek), capturedAt: at, clientRequestId: id })) form.append(k, v);
-      const photo = await upload<Photo>(form);
-      setRecent(photo); setRetry(null); setRevision(n => n + 1);
-      if (manual) setManualCount(n => n + 1);
-      else void refreshClass();
-      notify(`${selectedName} · ${selectedWeek}주차에 저장했어요.`);
+      setRetry(shot);
+      await attempt(shot, { courseId: selectedId, week: selectedWeek, manual: !!manual });
     });
+  }
+  function applySelection() {
+    if (!semester) return;
+    const target = { courseId, week, manual: true };
+    setManual({ courseId, week, date: localDate(new Date(), semester.timezone) }); setManualCount(0); setSheet(null);
+    if (awaitingSelection && retry) {
+      setAwaitingSelection(false);
+      void action.run(() => attempt(retry, target));
+    }
   }
   function shutter() {
     if (cameraState !== 'ready' || !video.current?.videoWidth) { void enableCamera(); return; }
@@ -109,11 +175,11 @@ export function CameraPage() {
       const file = e.target.files?.[0]; if (file && selectedId) void savePhoto(file); e.target.value = '';
     }} />
     {cameraState !== 'ready' && <button className="text-link camera-file" disabled={!selectedId || action.busy} onClick={() => fileInput.current?.click()}>기기 카메라로 촬영하기</button>}
-    {sheet === 'select' && <Sheet title="저장할 수업 선택" close={() => setSheet(null)}>
+    {sheet === 'select' && <Sheet title="저장할 수업 선택" close={() => { setSheet(null); setAwaitingSelection(false); }}>
       <p className="muted">이번 촬영에서 사용할 과목을 한 번만 지정해요.</p>
-      <Field label="과목"><select value={courseId} onChange={e => { setCourseId(e.target.value); setWeek(1); }}>{!courses.data?.length && <option value="">등록된 과목 없음</option>}{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <Field label="과목"><select value={courseId} onChange={e => setCourseId(e.target.value)}>{!courses.data?.length && <option value="">등록된 과목 없음</option>}{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
       <Field label="주차"><select value={week} onChange={e => setWeek(Number(e.target.value))}>{weeks.data?.map(w => <option key={w.weekNumber} value={w.weekNumber}>{w.weekNumber}주차</option>)}</select></Field>
-      <Button disabled={!courseId || !weeks.data?.length} onClick={() => { setManual({ courseId, week }); setManualCount(0); setSheet(null); }}>이번 촬영에 적용</Button>
+      <Button disabled={!courseId || !weeks.data?.length} onClick={applySelection}>{awaitingSelection && retry ? '적용하고 방금 사진 저장' : '이번 촬영에 적용'}</Button>
     </Sheet>}
     {sheet === 'recent' && <Sheet title="최근 촬영" close={() => setSheet(null)}>
       {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'photo', photoId: recent.id, courseId: recent.courseId, week: recent.weekNumber }); }}>사진 상세 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
