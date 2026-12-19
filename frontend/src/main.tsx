@@ -64,11 +64,11 @@ function App() {
   else if ((page === 'import' || page === 'classify') && route.courseId) screen = <ImportPage courseId={route.courseId} confirm={page === 'classify'} />;
   else screen = <SettingsPage route={route} />;
   return <AppContext.Provider value={{ semester, settings, go, back, reset, reload, notify, logout, toast }}>
-    <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' ? 'app-frame--detail' : ''}`}>
+    <div className={`app-frame ${page === 'camera' ? 'app-frame--camera' : page === 'archive' || page === 'settings' ? 'app-frame--archive' : page === 'course' || page === 'week' || page === 'photos' || page === 'import' || page === 'classify' ? 'app-frame--detail' : ''}`}>
       <StatusBar />
       <main className="screen" key={JSON.stringify(route)}>{screen}</main>
       {page === 'camera' && <CameraTabBar onSelect={next => reset({ page: next })} />}
-      {tab === 'archive' && page !== 'course' && page !== 'week' && page !== 'photos' && <ArchiveTabBar onSelect={next => reset({ page: next })} />}
+      {tab === 'archive' && !['course','week','photos','import','classify'].includes(page) && <ArchiveTabBar onSelect={next => reset({ page: next })} />}
       {tab === 'settings' && <ArchiveTabBar active="settings" onSelect={next => reset({ page: next })} />}
       {toast && page !== 'camera' && <div className="toast" role="status">{toast}</div>}
     </div>
