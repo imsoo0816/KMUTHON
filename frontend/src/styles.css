@@ -13,6 +13,9 @@
   --radius: 10px;
 }
 * { box-sizing: border-box; }
+/* No visible scrollbars anywhere, like a phone app; scrolling still works by wheel, touch and keyboard. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 body { margin: 0; min-width: 300px; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
@@ -24,20 +27,21 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   width: min(100%, 390px);
   height: min(844px, 100dvh);
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line); /* drawn outside, so the inside stays exactly 402px wide like Figma */
+  border-radius: 25px;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
 }
 .status-bar {
-  height: 41px; flex: 0 0 41px; padding: 23px 24px 0;
+  height: 62px; flex: 0 0 62px; padding: 6px 32px 0 46px; /* Figma iPhone 17 Pro status bar height */
   position: relative; display: flex; align-items: center;
   color: var(--muted); font-size: 11px; font-weight: 700;
 }
 .status-dots { position: absolute; left: 37%; letter-spacing: 2px; font-size: 8px; }
-.screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; scrollbar-width: thin; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 24px; }
 .page-stack { display: flex; flex-direction: column; gap: 14px; }
 .fill { min-height: 100%; }
 .compact { gap: 8px; }
@@ -145,7 +149,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .camera-tabbar {
   flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 75px);
   padding: 9px 0 max(42px, env(safe-area-inset-bottom, 0px));
-  background: #242424; border-radius: 25px 25px 0 0;
+  background: #242424; border-radius: 25px;
 }
 .camera-tabbar button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; border-radius: 10px; }
 .camera-tabbar button > img:first-child { display: block; }
@@ -179,7 +183,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
   .app-frame { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
 }
 @media (min-height: 870px) and (min-width: 431px) {
-  .app-frame { box-shadow: 0 12px 40px #20232615; }
+  .app-frame { box-shadow: 0 0 0 1px var(--line), 0 12px 40px #20232615; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 .heading h1 { font-weight: 700; }
@@ -245,10 +249,248 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 
 @media (min-width: 601px) and (pointer: fine), (min-width: 601px) and (min-height: 601px) {
   .app-frame {
-    width: min(640px, calc(100% - 48px));
-    height: min(940px, calc(100vh - 32px));
-    height: min(940px, calc(100dvh - 32px));
+    /* Same size as the Figma frame (402 × 874) so bars and cards keep the design's proportions. */
+    width: 402px;
+    height: min(874px, calc(100vh - 32px));
+    height: min(874px, calc(100dvh - 32px));
   }
-  .screen { padding-inline: clamp(24px, 5vw, 40px); }
-  .bottom-nav { margin-inline: clamp(24px, 5vw, 40px); }
+  .screen { padding-inline: 24px; }
 }
+
+/* Archive main — Figma "아카이브 - 주차별 보기" (402 × 874). */
+.app-frame--archive, .archive-tabbar { font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-frame--archive { background: #ececec; }
+.app-frame--archive .screen { padding: 0 clamp(16px, 6.8vw, 27px) 32px clamp(16px, 7vw, 28px); overflow-x: hidden; }
+.archive-page { gap: 16px; padding-top: clamp(8px, 3dvh, 22px); }
+.archive-heading { display: flex; flex-direction: column; gap: 6.65px; margin: 0 0 7.75px 1px; line-height: 1.42; letter-spacing: .01em; }
+.archive-heading h1 { margin: 0; font-size: 24px; font-weight: 700; color: #000; }
+.archive-heading p { display: flex; align-items: center; gap: 6px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.archive-heading p img { transform: rotate(90deg); }
+.archive-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; height: 37px; padding: 2px; margin-bottom: 3px; background: #fff; border-radius: 18.5px; }
+.archive-switch button { border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 15px; font-weight: 500; line-height: 1.42; letter-spacing: .01em; }
+.archive-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
+.course-list { display: flex; flex-direction: column; gap: 16px; }
+.course-card { width: 100%; min-height: 83px; display: flex; align-items: center; gap: 17px; padding: 0 12px 0 15px; border: 0; border-radius: 10px; background: #fff; box-shadow: 3px 3px 5.2px #cfcfcf80; text-align: left; color: #000; }
+.course-card-folder { flex-shrink: 0; display: block; }
+.course-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.42; }
+.course-card-text strong { font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.course-card-text small { margin-top: -1px; color: #5d5d5d; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.course-card-chevron { flex-shrink: 0; transform: rotate(-90deg); margin-right: -4px; }
+.archive-tabbar {
+  position: relative; flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 70px);
+  padding: 9px 0 max(32px, env(safe-area-inset-bottom, 0px));
+  background: #fffefd; border-radius: 25px; box-shadow: 0 -3px 4px #e0dcd8d6;
+}
+.archive-tabbar button { width: 49px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 0; color: #919191; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .03em; border-radius: 8px; }
+.archive-tabbar button.active { color: #d34d3e; }
+.archive-tabbar button img { display: block; margin-top: 7px; }
+/* Fades the course list into the tab bar. */
+/* Figma draws a 56px #ececec fade from 13% up, half of it under the bar; only the part above the bar shows. */
+.app-frame--archive .archive-tabbar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 29px; background: linear-gradient(to top, #ececec99, #ececec00); pointer-events: none; }
+
+/* Archive gallery — Figma "아카이브 - 갤러리 보기". Gray boxes in Figma are board photo slots. */
+.gallery { display: flex; flex-direction: column; gap: 23px; margin: 1px 6px 0; }
+.gallery-filter { position: relative; display: flex; align-items: center; padding-bottom: 5px; border-bottom: 1px solid #c9c9c9; margin-bottom: -1px; }
+.gallery-day { display: flex; flex-direction: column; gap: 7px; }
+.gallery-day h3 { margin: 0; color: #251818; font-size: 16px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; }
+/* Photos wrap inside the screen width; nothing scrolls sideways. Tiles keep Figma's 139 × 99 shape. */
+.gallery-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gallery-photo { width: 100%; aspect-ratio: 139 / 99; padding: 0; border: 0; border-radius: 8px; background: #666; overflow: hidden; }
+.gallery-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Camera course sheet — Figma "카메라 - 과목 변경 클릭". Absolute inside .app-frame so the phone frame clips it. */
+.course-sheet-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: #000000b3; animation: course-sheet-fade .18s ease-out; }
+.course-sheet {
+  width: 100%; max-height: min(496px, calc(100% - 24px)); display: flex; flex-direction: column;
+  background: #ececec; border-radius: 27px 27px 0 0; color: #000; outline: none;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: course-sheet-up .22s ease-out;
+}
+/* Grab handle drawn like the iOS home indicator in the design (139 × 5, 17px from the top). */
+.course-sheet-handle { flex-shrink: 0; align-self: center; width: 139px; height: 5px; margin: 17px 0 26px; padding: 0; border: 0; border-radius: 100px; background: #000; }
+.course-sheet-handle:focus-visible { outline-offset: 6px; }
+.course-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 clamp(16px, 6.8vw, 27px) max(24px, env(safe-area-inset-bottom, 0px)) clamp(16px, 7vw, 28px); }
+.course-sheet-body .course-card { flex-shrink: 0; }
+.course-sheet-message { color: #5d5d5d; font-size: 13px; font-weight: 600; line-height: 1.42; }
+@keyframes course-sheet-up { from { transform: translateY(40px); opacity: .6; } }
+@keyframes course-sheet-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .course-sheet, .course-sheet-backdrop { animation: none; } }
+
+/* Course and week detail — Figma "과목별 화면" (402 × 874). The page scrolls; the bottom action stays put. */
+.app-frame--detail { background: #f7f7f7; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-frame--detail .screen { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.detail-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.detail-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 3.5px 27px 24px 28px; line-height: 1.42; letter-spacing: .01em; }
+.detail-scroll > * { flex-shrink: 0; }
+.detail-scroll h1, .detail-scroll h2, .detail-scroll h3, .detail-scroll p { margin: 0; }
+.detail-back { position: relative; z-index: 1; width: 44px; height: 44px; margin-left: -3px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; }
+.detail-back img { display: block; transform: rotate(90deg); }
+/* Top bar of the detail screens: back arrow on the left, page name centered on the 402px frame. */
+.detail-topbar { position: relative; display: flex; align-items: center; height: 44px; }
+.detail-topbar .detail-topbar-title { position: absolute; left: 50%; top: 50%; width: 134px; margin: 0 0 0 -0.5px; transform: translate(-50%, -50%); color: #424242; font-size: 16px; font-weight: 700; line-height: normal; letter-spacing: 0; text-align: center; white-space: nowrap; }
+.detail-rule { width: auto; margin: 22.5px 5px 0 4px; border: 0; border-top: 1px solid #c9c9c9; }
+.detail-footer { flex-shrink: 0; display: flex; padding: 12px 27px max(43px, calc(env(safe-area-inset-bottom, 0px) + 12px)) 28px; }
+.detail-footer--end { justify-content: flex-end; padding: 0 32px max(53px, calc(env(safe-area-inset-bottom, 0px) + 16px)) 28px; }
+
+.course-detail-heading { display: flex; align-items: flex-start; gap: 17px; margin: 8.5px 0 0 4px; }
+.course-detail-heading > img { display: block; flex-shrink: 0; margin-top: 1px; }
+.course-detail-heading div { min-width: 0; display: flex; flex-direction: column; gap: 1.76px; }
+.course-detail-heading h1 { color: #000; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.course-detail-heading p { margin-left: 1px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.detail-section-head { display: flex; align-items: center; justify-content: space-between; margin: 23.5px 5.3px 10.5px 4px; }
+.detail-section-head h2 { color: #251818; font-size: 13px; font-weight: 600; }
+.week-list { display: flex; flex-direction: column; gap: 15px; }
+.week-card { position: relative; width: 100%; min-height: 80px; display: flex; flex-direction: column; align-items: flex-start; gap: 6.28px; padding: 14px 40px 14px 22px; border: 0; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; text-align: left; color: #000; line-height: 1.42; }
+.week-card-title { display: flex; align-items: center; gap: 9px; }
+.week-card-title strong { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.week-card-title small { color: #5d5d5d; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.week-card .date-chips { margin-left: -2px; }
+.week-card-chevron { position: absolute; right: 11.25px; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.date-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chip { height: 23px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 5px; background: #efefef; color: #5d5d5d; font-size: 11px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.date-chips--dark .date-chip { background: #dedede; }
+.add-photo-button { height: 37px; display: inline-flex; align-items: center; gap: 5.7px; padding: 0 15px 0 17.35px; border: 0; border-radius: 50px; background: #d34d3e; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .01em; box-shadow: 0 2px 6px #d34d3e33; }
+.add-photo-button img, .export-button img { display: block; flex-shrink: 0; }
+
+.week-detail-heading { margin: 6.5px 0 0 4px; display: flex; flex-direction: column; gap: 1.54px; }
+.week-detail-heading p { min-height: 18.46px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.week-detail-heading div { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.week-detail-heading h1 { color: #000; font-size: 22px; font-weight: 700; }
+.detail-rule--week { margin-top: 14.26px; }
+.week-photos { margin-top: 13.5px; padding: 11.85px 0 11.8px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; overflow: hidden; }
+.week-photos-head { display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 16px; }
+.week-photos-head h2 { color: #000; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.view-all { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: #5d5d5d; font-size: 11px; font-weight: 600; letter-spacing: .01em; line-height: 1.42; }
+.view-all img { transform: rotate(-90deg); }
+.week-photos .empty { margin: 10px 15px 0; }
+/* The strip scrolls on its own; the page never moves sideways. */
+/* One horizontal row only: never scrolls up and down; vertical swipes and wheel go to the page. */
+.week-photo-strip { display: flex; align-items: flex-start; gap: 6px; margin-top: 11.85px; padding: 0 15px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.week-photo-strip figure { flex-shrink: 0; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.week-photo-strip button { width: 114px; height: 81px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #666; }
+.week-photo-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.week-photo-strip figcaption { color: #666; font-size: 10px; font-weight: 500; letter-spacing: .01em; line-height: 1.42; }
+.week-text-switch { margin: 22px 0 0; height: 37px; padding: 1px; border: 1px solid #e9e9e9; box-sizing: border-box; }
+.week-text-switch button { font-size: 14px; }
+.week-text-day { display: flex; flex-direction: column; gap: 11.12px; margin-top: 18px; }
+.week-text-day + .week-text-day { margin-top: 27px; }
+.week-text-day h3 { margin-left: 4px; color: #251818; font-size: 14px; font-weight: 600; }
+.week-text-card { display: flex; flex-direction: column; padding: 13px 25px 18px 18px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; }
+.week-text-switch + .notice, .week-text-switch + .week-text-card, .week-text-switch + .empty { margin-top: 18px; }
+.week-text-entry { display: flex; flex-direction: column; align-items: flex-start; }
+.week-text-entry + .week-text-entry { margin: 11px -11px 0 -4px; padding: 10.5px 11px 0 4px; border-top: 1px solid #c9c9c9; }
+.week-text-label { padding: 0; border: 0; background: transparent; color: #5d5d5d; font-size: 10px; font-weight: 400; letter-spacing: .01em; line-height: 1.42; }
+.week-text-entry p, .week-summary-text { margin-top: 13.8px; color: #000; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.week-summary-text { margin-top: 0; }
+.week-text-retry { margin-top: 8px; padding: 0; border: 0; background: transparent; color: #d34d3e; font-size: 12px; font-weight: 600; }
+.detail-scroll .week-text-note { margin: 12px 0 0 4px; color: #7a7a7a; font-size: 11px; font-weight: 500; }
+.detail-scroll > .button, .detail-scroll > .notice { margin-top: 12px; }
+.export-button { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 14px; background: #d34d3e; color: #fff; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+.export-button:disabled { opacity: .5; }
+
+/* Export sheet — Figma "내보내기 화면". Reuses the camera course sheet shell; the button stays at the bottom. */
+.export-sheet { height: calc(100% - 158px); max-height: none; background: #f7f7f7; }
+.export-sheet-handle { margin: 17px 0 0; }
+.export-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 23px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
+.export-sheet-body > * { flex-shrink: 0; }
+.export-sheet-body h2, .export-sheet-body h3, .export-sheet-body p { margin: 0; }
+.export-sheet-body h2 { margin-left: 4px; color: #000; font-size: 22px; font-weight: 700; }
+.export-sheet-body .export-sheet-sub { margin: 5.76px 0 0 4px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.export-sheet-body h3 { margin: 23.5px 0 6.94px 4px; color: #000; font-size: 18px; font-weight: 600; }
+.export-sheet-sub + h3 { margin-top: 21.54px; }
+.export-switch { display: grid; height: 37px; padding: 1px 2px; border: 1px solid #e9e9e9; border-radius: 18.5px; background: #fff; }
+.export-switch--2 { grid-template-columns: 1fr 1fr; gap: 5px; }
+.export-switch--3 { grid-template-columns: repeat(3, 1fr); }
+.export-switch--4 { grid-template-columns: repeat(4, 1fr); }
+.export-switch button { min-width: 0; padding: 0; border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.export-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
+.export-box { display: block; width: 100%; padding: 16px 18px 16px 17px; border: 1px solid #e9e9e9; border-radius: 14px; background: #fff; color: #000; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; resize: none; }
+.export-preview { flex-shrink: 0; min-height: 174px; overflow: hidden; resize: none; white-space: pre-wrap; }
+.export-custom { height: 72px; margin-top: 8px; }
+.export-custom::placeholder { color: #9a9a9a; }
+.export-check { display: flex; align-items: center; gap: 6px; margin: 10px 0 0 4px; color: #5d5d5d; font-size: 12px; font-weight: 500; }
+.export-check input { width: 14px; height: 14px; margin: 0; accent-color: #d34d3e; }
+.export-sheet-body .export-hint { margin: 10px 0 0 4px; color: #7a7a7a; font-size: 11px; font-weight: 500; }
+.export-hint--notice { color: #b2453a; }
+.export-sheet-body .error { margin-top: 10px; }
+.export-sheet-footer { flex-shrink: 0; padding: 12px 27px max(43px, calc(env(safe-area-inset-bottom, 0px) + 12px)) 28px; }
+.export-sheet-footer .export-button { width: 100%; }
+.course-sheet-backdrop:has(.export-sheet) { background: #000000cc; }
+/* Dropdown — replaces native selects so the option menu matches the app (components/Dropdown.tsx). */
+.dropdown { position: relative; display: inline-flex; min-width: 0; }
+.dropdown-trigger { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.42; letter-spacing: .01em; border-radius: 6px; }
+.dropdown-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-chevron { display: block; flex-shrink: 0; transition: transform .16s ease; }
+.dropdown-chevron.flip { transform: rotate(180deg); }
+.dropdown.is-open .dropdown-chevron { transform: rotate(180deg); }
+.dropdown.is-open .dropdown-chevron.flip { transform: none; }
+.dropdown-trigger:focus-visible { outline: 2px solid #d34d3e66; outline-offset: 3px; }
+.dropdown-menu {
+  position: fixed; z-index: 1000; min-width: 132px; max-width: min(280px, calc(100vw - 24px)); max-height: 252px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #efefef; border-radius: 14px;
+  box-shadow: 0 10px 28px #1f1a1a1f, 0 2px 6px #1f1a1a0f; outline: none;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: dropdown-in .14s ease-out; transform-origin: top;
+}
+.dropdown-menu--end { transform-origin: top right; }
+.dropdown-menu--up { transform-origin: bottom; }
+.dropdown-menu li { position: relative; display: flex; align-items: center; min-height: 38px; padding: 0 34px 0 12px; border-radius: 9px; color: #251818; font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; cursor: pointer; user-select: none; }
+.dropdown-menu li.active { background: #f5f3f2; }
+.dropdown-menu li.selected { color: #d34d3e; font-weight: 600; }
+.dropdown-menu li.selected::after { content: ""; position: absolute; right: 14px; top: 50%; width: 5px; height: 9px; margin-top: -6px; border: solid #d34d3e; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@keyframes dropdown-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dropdown-menu { animation: none; } .dropdown-chevron { transition: none; } }
+/* Course sort ("최신순") and gallery course filter keep their Figma text styles. */
+.detail-sort .dropdown-trigger { color: #5d5d5d; font-size: 12px; font-weight: 600; }
+.gallery-filter-dropdown .dropdown-trigger { gap: 6px; color: #0b0a0a; font-size: 13px; font-weight: 600; }
+/* Form rows (<Field>): full-width trigger with the chevron at the end. */
+.dropdown--field { display: flex; width: 100%; }
+.dropdown--field .dropdown-trigger { width: 100%; justify-content: space-between; gap: 8px; padding: 2px 0; color: var(--ink); font-size: 15px; text-align: left; }
+.dropdown--field .dropdown-trigger:disabled { opacity: .52; }
+.dropdown--field .dropdown-menu { max-width: none; }
+@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) { .dropdown--field .dropdown-trigger { font-size: 16px; } .dropdown-menu li { min-height: 42px; font-size: 14px; } }
+.archive-tabbar-tint { display: block; width: 30px; height: 30px; margin-top: 7px; background: #d34d3e; -webkit-mask: no-repeat center / 30px 30px; mask: no-repeat center / 30px 30px; }
+/* Why the export button is off, right above it. */
+.export-blocked { margin: 0 4px 10px; color: #b2453a; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; text-align: center; }
+/* Weekly summary card — Figma "과목 - 요약본". */
+.week-summary-card { margin-top: 18px; padding: 16px 25px 13px 18px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; color: #000; }
+.week-summary-card section + section { margin: 15px -11px 0 -4px; padding: 11.5px 11px 0 4px; border-top: 1px solid #c9c9c9; }
+.week-summary-card h3 { margin: 0; color: #251818; font-size: 15px; font-weight: 700; line-height: 1.42; letter-spacing: .01em; }
+.week-summary-card p, .week-summary-card ul { margin: 0; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.week-summary-card h3 + p { margin-top: 11.85px; }
+.week-summary-card h3 + ul { margin-top: 8.85px; }
+.week-summary-card p + p, .week-summary-card p + ul, .week-summary-card ul + p, .week-summary-card ul + ul { margin-top: 8px; }
+.week-summary-card ul { padding-left: 18px; list-style: disc; }
+/* The export button floats over the page with the Figma fade (#f7f7f7 from 70%) behind it. */
+.detail-page { position: relative; }
+.detail-footer--fade { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 40px; background: linear-gradient(to top, #f7f7f7 69.712%, #ececec00); pointer-events: none; }
+.detail-footer--fade > * { pointer-events: auto; }
+.detail-scroll--fade { padding-bottom: calc(131px + 12px + env(safe-area-inset-bottom, 0px)); }
+/* All photos of a week — Figma "과목 - 원본 사진 전체 보기". */
+.detail-rule--photos { margin-top: 24.26px; }
+.photos-days { display: flex; flex-direction: column; gap: 27px; margin: 18.5px 6px 0 4px; }
+.detail-scroll .photos-day h3 { margin: 0 0 7.28px 2px; color: #251818; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+.photos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 7px; }
+.photos-grid figure { margin: 0; aspect-ratio: 165 / 117; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #666; }
+.photos-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.week-summary-card li + li { margin-top: 6px; }
+
+/* Settings main — Figma "설정 메인 화면" (69:7131). */
+.settings-home { display: flex; flex-direction: column; gap: 15px; }
+.settings-home .archive-heading { margin-bottom: 0; }
+.settings-profile, .settings-item { position: relative; display: flex; align-items: center; width: 100%; border: 0; background: #fff; color: #000; text-align: left; font: inherit; cursor: pointer; box-shadow: 2px 2px 5.2px 0 #cfcfcf33; }
+.settings-profile { flex-shrink: 0; height: 99px; gap: 15px; padding: 3px 0 0 21px; border-radius: 14px; }
+.settings-profile > img { flex-shrink: 0; }
+.settings-profile > span, .settings-item-text { display: flex; flex-direction: column; min-width: 0; }
+.settings-profile strong { font-size: 22px; font-weight: 700; line-height: normal; }
+.settings-profile small { margin-top: 5px; color: #858585; font-size: 14px; font-weight: 600; line-height: normal; }
+.settings-chevron { position: absolute; right: 12.25px; top: 50%; display: grid; place-items: center; width: 8.5px; height: 14.5px; margin-top: -7.25px; }
+.settings-chevron img { flex-shrink: 0; max-width: none; transform: rotate(-90deg); }
+.settings-chevron--profile { top: 55.25px; margin-top: 0; }
+.settings-menu { display: flex; flex-direction: column; gap: 11px; margin-top: 11px; }
+.settings-item { height: 69.5px; gap: 17px; padding: 0 34px 0 13px; border-radius: 14px; }
+.settings-item-icon { display: grid; flex-shrink: 0; place-items: center; width: 45px; height: 45px; border-radius: 10px; background: #fdefeb; }
+.settings-item-text strong { font-size: 16px; font-weight: 700; line-height: 1.42; letter-spacing: .01em; }
+.settings-item-text small { margin-top: 2px; overflow: hidden; color: #5d5d5d; font-size: 12px; font-weight: 500; line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
+.settings-profile:focus-visible, .settings-item:focus-visible { outline: 2px solid #d34d3e; outline-offset: 2px; }
+.settings-profile:active, .settings-item:active { background: #f7f7f7; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ErrorNotice, Field, Heading, Notice } from '../components/ui';
+import { Dropdown } from '../components/Dropdown';
 import { upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { dateInZone, photoTime, weekForDate } from '../lib/dates';
@@ -65,9 +66,8 @@ export function ImportPage({ courseId }: { courseId: string; confirm?: boolean }
     </> : <>
       <Notice>촬영 날짜로 주차를 추천해요. 날짜를 확인할 수 없는 사진은 직접 선택해 주세요.</Notice>
       {items.map((i, n) => <div className="import-row" key={i.id}><img className="import-thumb" src={i.url} alt={i.file.name} />
-        <Field label={`사진 ${n + 1} · ${photoTime(i.capturedAt)}`}><select value={i.week} disabled={i.saved} onChange={e => setItems(old => old.map(x => x.id === i.id ? { ...x, week: Number(e.target.value) } : x))}>
-          <option value={0}>주차 선택</option>{weeks.data?.map(w => <option key={w.weekNumber} value={w.weekNumber}>{w.weekNumber}주차</option>)}
-        </select></Field>{i.saved && <small>저장 완료</small>}{i.error && <small className="error" role="alert">{i.error}</small>}
+        <Field label={`사진 ${n + 1} · ${photoTime(i.capturedAt)}`}><Dropdown variant="field" label={`사진 ${n + 1} 주차`} value={i.week} disabled={i.saved} onChange={week => setItems(old => old.map(x => x.id === i.id ? { ...x, week } : x))}
+          options={[{ value: 0, label: '주차 선택' }, ...(weeks.data || []).map(w => ({ value: w.weekNumber, label: `${w.weekNumber}주차` }))]} /></Field>{i.saved && <small>저장 완료</small>}{i.error && <small className="error" role="alert">{i.error}</small>}
       </div>)}
       <Button disabled={action.busy || !items.length || items.some(i => !i.week)} onClick={() => void save()}>{action.busy ? '저장 중…' : items.some(i => i.error) ? `실패한 ${items.filter(i => !i.saved).length}장 다시 저장` : `${course.data?.name || '과목'}에 ${items.filter(i => !i.saved).length}장 저장`}</Button>
     </>}

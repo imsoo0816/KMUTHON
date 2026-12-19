@@ -1,5 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Button, Empty, ErrorNotice, Field, Heading, Notice, Row } from '../components/ui';
+import { Dropdown } from '../components/Dropdown';
+import { SettingsHome } from './SettingsHome';
 import { get, patch, post, remove } from '../lib/api';
 import { useApp, type Route } from '../lib/app-context';
 import { defaultSemester } from '../lib/dates';
@@ -59,7 +61,7 @@ function SemesterForm({ editing = false }: { editing?: boolean }) {
       })}>기본값으로 계속</Button>}</div>
   </form>;
 }
-function Timetable({ settings = false }: { settings?: boolean }) {
+function Timetable({ settings = false, title = '시간표 관리' }: { settings?: boolean; title?: string }) {
   const { semester, go, back } = useApp();
   const courses = useResource(async () => {
     if (!semester) return [];
@@ -67,7 +69,7 @@ function Timetable({ settings = false }: { settings?: boolean }) {
     return Promise.all(list.map(c => get<CourseDetail>('/courses/' + c.id)));
   }, [semester?.id]);
   return <div className="page-stack fill">
-    <Heading title={settings ? '시간표 관리' : '시간표를 등록해 주세요'} subtitle={settings ? semester?.name : '촬영 시간에 맞춰 과목을 자동으로 분류해요.'} back={back} />
+    <Heading title={settings ? title : '시간표를 등록해 주세요'} subtitle={settings ? semester?.name : '촬영 시간에 맞춰 과목을 자동으로 분류해요.'} back={back} />
     <ErrorNotice message={courses.error} />
     {courses.loading && <p className="muted">불러오는 중이에요.</p>}
     {courses.data?.length === 0 && <Empty>등록된 과목이 없어요.</Empty>}
@@ -108,11 +110,11 @@ function CourseEditor({ course, semester, done }: { course: CourseDetail | null;
   return <form className="page-stack fill" onSubmit={save}>
     <Heading title={course ? '과목 수정' : '과목 추가'} subtitle="요일과 수업 시간을 등록해 주세요." back={back} />
     <Field label="과목명"><input value={name} onChange={e => setName(e.target.value)} placeholder="디자인 연구" required /></Field>
-    {course && <Field label="수업 시간 선택"><select value={scheduleId} onChange={e => {
-      const s = course.schedules.find(x => x.id === e.target.value);
+    {course && <Field label="수업 시간 선택"><Dropdown variant="field" label="수업 시간 선택" value={scheduleId} onChange={v => {
+      const s = course.schedules.find(x => x.id === v);
       if (s) selectSlot(s); else { setScheduleId(''); setSlot({ weekday: 1, startTime: '10:00', endTime: '12:00' }); }
-    }}><option value="">새 시간 추가</option>{course.schedules.map(s => <option key={s.id} value={s.id}>{weekdays[s.weekday - 1]} {s.startTime}–{s.endTime}</option>)}</select></Field>}
-    <Field label="요일"><select value={slot.weekday} onChange={e => setSlot({ ...slot, weekday: Number(e.target.value) })}>{weekdays.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}</select></Field>
+    }} options={[{ value: '', label: '새 시간 추가' }, ...course.schedules.map(s => ({ value: s.id, label: `${weekdays[s.weekday - 1]} ${s.startTime}–${s.endTime}` }))]} /></Field>}
+    <Field label="요일"><Dropdown variant="field" label="요일" value={slot.weekday} onChange={weekday => setSlot({ ...slot, weekday })} options={weekdays.map((d, i) => ({ value: i + 1, label: d }))} /></Field>
     <Field label="시작 시간"><input type="time" required value={slot.startTime} onChange={e => setSlot({ ...slot, startTime: e.target.value })} /></Field>
     <Field label="종료 시간"><input type="time" required value={slot.endTime} onChange={e => setSlot({ ...slot, endTime: e.target.value })} /></Field>
     <Notice>같은 과목의 다른 요일 수업은 추가로 등록할 수 있어요.</Notice>
@@ -147,15 +149,9 @@ export function Onboarding({ route }: { route: Route }) {
   return <Preference />;
 }
 export function SettingsPage({ route }: { route: Route }) {
-  const { semester, settings, go, logout } = useApp();
   if (route.page === 'schedule') return <Timetable settings />;
+  if (route.page === 'course-settings') return <Timetable settings title="과목 관리" />;
   if (route.page === 'semester-settings') return <SemesterForm editing />;
   if (route.page === 'preference-settings') return <Preference editing />;
-  return <div className="page-stack">
-    <Heading title="설정" subtitle="개인 학습 환경" />
-    <Row title="시간표 관리" subtitle="과목 추가 · 수정 · 삭제" onClick={() => go({ page: 'schedule' })} />
-    <Row title="학기 정보" subtitle={semester?.name || '학기 설정'} onClick={() => go({ page: 'semester-settings' })} />
-    <Row title="기본 내보내기 방식" subtitle={methods.find(m => m.value === settings.defaultExportMethod)?.title} onClick={() => go({ page: 'preference-settings' })} />
-    <Row title="계정 관리" subtitle="로그아웃" onClick={logout} />
-  </div>;
+  return <SettingsHome />;
 }
