@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ErrorNotice, Field, Notice, Sheet } from '../components/ui';
+import { Button, ErrorNotice, Notice, Sheet } from '../components/ui';
 import { get, imageUrl, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
 import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, uploadFailure } from '../lib/capture';
@@ -12,7 +12,9 @@ import shutterButton from '../assets/camera/shutter-button.svg';
 import shutterButtonPressed from '../assets/camera/shutter-button-pressed.svg';
 
 import { CameraSaveToast, type SaveStatus } from '../components/CameraSaveToast';
-import { weekdays, type Course, type CurrentClass, type Photo, type Week } from '../lib/types';
+import { weekdays, type Course, type CourseDetail, type CurrentClass, type Photo } from '../lib/types';
+import { weekForDate } from '../lib/dates';
+import { CourseSelectSheet } from '../components/CourseSelectSheet';
 
 interface Shot { file: Blob; id: string; at: string }
 /** Where to save. null lets the server classify by the capture time. */
@@ -36,8 +38,6 @@ export function CameraPage() {
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
   const [manual, setManual] = useState<{ courseId: string; week: number; date: string } | null>(null);
   const [sheet, setSheet] = useState<'select' | 'recent' | null>(null);
-  const [courseId, setCourseId] = useState('');
-  const [week, setWeek] = useState(1);
   const [revision, setRevision] = useState(0);
   const [recent, setRecent] = useState<Photo | null>(null);
   const [manualCount, setManualCount] = useState(0);
@@ -46,7 +46,8 @@ export function CameraPage() {
   const [awaitingSelection, setAwaitingSelection] = useState(false);
   const action = useAction();
   const courses = useResource(() => semester ? get<Course[]>('/semesters/' + semester.id + '/courses') : Promise.resolve([]), [semester?.id]);
-  const weeks = useResource(() => courseId ? get<Week[]>('/courses/' + courseId + '/weeks') : Promise.resolve([]), [courseId]);
+  // Schedules for the course sheet, loaded when it opens.
+  const courseDetails = useResource(() => sheet === 'select' && courses.data ? Promise.all(courses.data.map(c => get<CourseDetail>('/courses/' + c.id))) : Promise.resolve(undefined), [sheet === 'select', courses.data?.map(c => c.id)]);
   const refreshClass = useCallback(async () => {
     if (!semester) return;
     try {
@@ -92,11 +93,7 @@ export function CameraPage() {
   const selectedId = manual?.courseId || auto?.course.id;
   const selectedWeek = manual?.week || auto?.weekNumber;
   const selectedName = courses.data?.find(c => c.id === selectedId)?.name || auto?.course.name;
-  function openSelection() {
-    setCourseId(selectedId || courses.data?.[0]?.id || '');
-    setWeek(selectedWeek || (current?.status === 'needs_manual_selection' ? current.suggestedWeekNumber : null) || 1);
-    setSheet('select');
-  }
+  function openSelection() { setSheet('select'); }
   function send(shot: Shot, target: Target | null) {
     const form = new FormData();
     form.append('file', shot.file, shot.file.type === 'image/png' ? 'capture.png' : shot.file.type === 'image/webp' ? 'capture.webp' : 'capture.jpg');
@@ -155,7 +152,19 @@ export function CameraPage() {
       await attempt(shot, { courseId: selectedId, week: selectedWeek, manual: !!manual });
     });
   }
-  function applySelection() {
+  /**
+   * The Figma course sheet has no week picker: a course is saved to this week of the semester.
+   * Outside the semester, fall back to the server's suggestion or the week already in use.
+   */
+  function chooseCourse(courseId: string) {
+    if (!semester) return;
+    const week = weekForDate(semester, localDate(new Date(), semester.timezone))
+      || (current?.status === 'needs_manual_selection' ? current.suggestedWeekNumber : null)
+      || selectedWeek || 1;
+    applySelection(courseId, week);
+  }
+  const closeSheet = useCallback(() => { setSheet(null); setAwaitingSelection(false); }, []);
+  function applySelection(courseId: string, week: number) {
     if (!semester) return;
     const target = { courseId, week, manual: true };
     setManual({ courseId, week, date: localDate(new Date(), semester.timezone) }); setManualCount(0); setSheet(null);
@@ -224,12 +233,8 @@ export function CameraPage() {
     <input ref={fileInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => {
       const file = e.target.files?.[0]; if (file && selectedId) void savePhoto(file); e.target.value = '';
     }} />
-    {sheet === 'select' && <Sheet title="저장할 수업 선택" close={() => { setSheet(null); setAwaitingSelection(false); }}>
-      <p className="muted">이번 촬영에서 사용할 과목을 한 번만 지정해요.</p>
-      <Field label="과목"><select value={courseId} onChange={e => setCourseId(e.target.value)}>{!courses.data?.length && <option value="">등록된 과목 없음</option>}{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="주차"><select value={week} onChange={e => setWeek(Number(e.target.value))}>{weeks.data?.map(w => <option key={w.weekNumber} value={w.weekNumber}>{w.weekNumber}주차</option>)}</select></Field>
-      <Button disabled={!courseId || !weeks.data?.length} onClick={applySelection}>{awaitingSelection && retry ? '적용하고 방금 사진 저장' : '이번 촬영에 적용'}</Button>
-    </Sheet>}
+    {sheet === 'select' && <CourseSelectSheet courses={courseDetails.data} loading={courses.loading || courseDetails.loading} error={courses.error || courseDetails.error} selectedId={selectedId}
+      message={awaitingSelection ? '방금 사진을 저장할 과목을 선택해 주세요.' : undefined} onSelect={chooseCourse} onClose={closeSheet} />}
     {sheet === 'recent' && <Sheet title="최근 촬영" close={() => setSheet(null)}>
       {recent ? <><img className="detail-image" src={imageUrl(recent.imageUrl)} alt="최근 촬영 원본" /><Button onClick={() => { setSheet(null); go({ page: 'photo', photoId: recent.id, courseId: recent.courseId, week: recent.weekNumber }); }}>사진 상세 보기</Button></> : <p className="muted">아직 촬영한 사진이 없어요.</p>}
     </Sheet>}

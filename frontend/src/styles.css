@@ -298,3 +298,22 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .gallery-photo { width: 100%; aspect-ratio: 139 / 99; padding: 0; border: 0; border-radius: 8px; background: #666; overflow: hidden; }
 .gallery-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
+/* Camera course sheet — Figma "카메라 - 과목 변경 클릭". Absolute inside .app-frame so the phone frame clips it. */
+.course-sheet-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: #000000b3; animation: course-sheet-fade .18s ease-out; }
+.course-sheet {
+  width: 100%; max-height: min(496px, calc(100% - 24px)); display: flex; flex-direction: column;
+  background: #ececec; border-radius: 27px 27px 0 0; color: #000; outline: none;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: course-sheet-up .22s ease-out;
+}
+/* Grab handle drawn like the iOS home indicator in the design (139 × 5, 17px from the top). */
+.course-sheet-handle { flex-shrink: 0; align-self: center; width: 139px; height: 5px; margin: 17px 0 26px; padding: 0; border: 0; border-radius: 100px; background: #000; }
+.course-sheet-handle:focus-visible { outline-offset: 6px; }
+.course-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 clamp(16px, 6.8vw, 27px) max(24px, env(safe-area-inset-bottom, 0px)) clamp(16px, 7vw, 28px); }
+.course-sheet-body .course-card { flex-shrink: 0; }
+.course-sheet-body { scrollbar-width: none; }
+.course-sheet-body::-webkit-scrollbar { display: none; }
+.course-sheet-message { color: #5d5d5d; font-size: 13px; font-weight: 600; line-height: 1.42; }
+@keyframes course-sheet-up { from { transform: translateY(40px); opacity: .6; } }
+@keyframes course-sheet-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .course-sheet, .course-sheet-backdrop { animation: none; } }
