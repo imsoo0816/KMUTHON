@@ -1,0 +1,7 @@
+node_modules
+data
+demo-data
+.env
+.env.*
+*.test.mjs
+test-support
