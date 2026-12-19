@@ -1,0 +1,603 @@
+:root {
+  font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #202326;
+  background: #e8e9eb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #202326;
+  --muted: #646970;
+  --line: #cdd0d3;
+  --surface: #f9f9f9;
+  --soft: #eeeef0;
+  --primary: #323438;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+/* No visible scrollbars anywhere, like a phone app; scrolling still works by wheel, touch and keyboard. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+/* No rubber-band bounce or pull-to-refresh: the page itself never moves, only its lists scroll. */
+html, body { overscroll-behavior: none; }
+body { margin: 0; min-width: 300px; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button:disabled { cursor: not-allowed; opacity: .52; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #616b79; outline-offset: 2px; }
+button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+#root { min-height: 100dvh; display: flex; justify-content: center; align-items: center; }
+.app-frame {
+  width: min(100%, 390px);
+  height: min(844px, 100dvh);
+  background: var(--surface);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line); /* drawn outside, so the inside stays exactly 402px wide like Figma */
+  border-radius: 25px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+/* iPhone 17 Pro status bar — Figma "Status Bar - iPhone" (402 × 62). */
+.status-bar { position: relative; flex: 0 0 62px; height: 62px; color: #000; }
+.app-frame--camera .status-bar { color: #fff; }
+.status-time { position: absolute; left: 10px; top: 21.5px; width: 128.5px; font-family: "SF Pro", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Pretendard Variable", sans-serif; font-size: 17.67px; font-weight: 590; line-height: 22px; text-align: center; }
+.status-island { position: absolute; left: 138.5px; top: 14.08px; width: 125px; height: 37px; border-radius: 100px; background: #000; }
+.status-levels { position: absolute; left: 263.5px; top: 25px; width: 138.5px; height: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; padding-right: 10px; }
+.status-cell { display: flex; align-items: flex-end; gap: 2.333px; padding-top: 1.333px; }
+.status-cell i { width: 3.333px; border-radius: 4px; background: currentColor; }
+.status-cell i:nth-child(1) { height: 6.333px; } .status-cell i:nth-child(2) { height: 8.67px; } .status-cell i:nth-child(3) { height: 11px; } .status-cell i:nth-child(4) { height: 13.667px; }
+.status-icon { flex-shrink: 0; background: currentColor; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.status-wifi { width: 19.333px; height: 14.333px; }
+.status-battery { width: 29.333px; height: 13.667px; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 0 24px 24px; }
+.page-stack { display: flex; flex-direction: column; gap: 14px; }
+.fill { min-height: 100%; }
+.compact { gap: 8px; }
+.heading { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2px; }
+.heading-line, .split, .sheet-title { display: flex; align-items: center; gap: 8px; }
+.heading h1 { font-size: 24px; line-height: 1.4; margin: 0; white-space: pre-line; letter-spacing: -.045em; }
+.heading p, p, h2, h3 { margin: 0; }
+.heading p, .muted { color: var(--muted); font-size: 13px; line-height: 1.5; }
+h2 { font-size: 19px; letter-spacing: -.035em; }
+h3, .section-label { font-size: 14px; font-weight: 700; }
+.back, .icon-button, .text-link { border: 0; background: transparent; padding: 0; }
+.back { font-size: 29px; line-height: 1; padding-right: 2px; }
+.icon-button { font-size: 24px; line-height: 1; }
+.text-link { text-align: left; font-size: 13px; color: var(--muted); }
+.strong { font-weight: 700; color: var(--ink); }
+.button {
+  min-height: 52px; border: 1px solid transparent; border-radius: 8px;
+  font-size: 15px; font-weight: 700; padding: 10px 14px; width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+}
+.button--primary { background: var(--primary); color: white; }
+.button--secondary { background: transparent; border-color: var(--line); }
+.button--ghost { background: transparent; color: var(--muted); min-height: 38px; }
+.button--danger { background: transparent; border-color: #bc7777; color: #9e3333; }
+.actions { display: flex; flex-direction: column; gap: 10px; }
+.push { margin-top: auto; }
+.field, .row, .choice {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: transparent;
+}
+.field { min-height: 66px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.field-label { color: var(--muted); font-size: 11px; font-weight: 700; }
+.field input, .field select, .field textarea { width: 100%; border: 0; background: transparent; color: var(--ink); font-size: 15px; padding: 2px 0; min-width: 0; }
+.field input::placeholder, .field textarea::placeholder { color: #747980; }
+.field input[type=file] { font-size: 12px; }
+.field textarea { resize: vertical; }
+.placeholder, .photo-tile, .preview, .notice { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
+.hero-placeholder { height: 155px; flex-shrink: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.notice, .error { padding: 11px 12px; font-size: 12px; line-height: 1.5; }
+.error { background: #fceeee; color: #972d2d; border-radius: 8px; }
+.empty { padding: 25px 10px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 10px; }
+.row, .choice { width: 100%; padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; text-align: left; min-height: 72px; }
+.row strong, .choice strong { font-size: 15px; display: block; }
+.row small, .choice small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.row-end { font-size: 20px; color: var(--muted); }
+.choice-list { display: flex; flex-direction: column; gap: 10px; }
+.choice { justify-content: flex-start; gap: 12px; }
+.choice--selected { border-color: #565a60; background: #eeeeef; }
+input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
+.segments { display: flex; gap: 4px; }
+.segments button { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; padding: 8px 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.segments button.selected { color: white; background: var(--primary); border-color: var(--primary); }
+.bottom-nav {
+  flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+  margin: 0 24px; border-top: 1px solid var(--line); padding: 10px 0 22px;
+}
+.bottom-nav button { border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; }
+.bottom-nav button span { font-size: 19px; }
+.bottom-nav button.active { color: var(--ink); font-weight: 700; }
+.toast { position: absolute; left: 34px; right: 34px; bottom: 95px; background: #323438; color: white; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 12px #0003; z-index: 5; pointer-events: none; }
+/* Camera screen — Figma "카메라 - 기본" (402 × 874). */
+.app-frame--camera {
+  background: #000; color: #fff; --muted: #d2d2d2; --line: #55585a; --soft: #434343;
+  --camera-accent: #d34d3e;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.app-frame--camera .screen { padding: 0 20px 21px; overflow: hidden; }
+.camera-layout { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 18px; padding-top: clamp(8px, 4dvh, 35px); }
+.camera-class { position: relative; flex-shrink: 0; min-height: 74px; background: #434343; border-radius: 10px; padding: 12px 64px 9px 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.42; }
+.camera-class-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.camera-badge { flex-shrink: 0; height: 18px; padding: 0 6px; display: inline-flex; align-items: center; border-radius: 5px; background: var(--camera-accent); font-size: 11px; font-weight: 600; }
+.camera-badge--empty { background: #6a6a6a; }
+.camera-class-time { display: inline-flex; align-items: center; gap: 4px; color: #d2d2d2; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.camera-class-name { display: block; padding-left: 2px; font-size: 21px; font-weight: 600; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camera-class-change { position: absolute; top: 0; right: 0; height: 100%; min-width: 64px; padding: 0 14px 29px 0; display: flex; align-items: flex-end; justify-content: flex-end; border: 0; background: transparent; border-radius: 10px; color: #fff; font-size: 11px; font-weight: 500; letter-spacing: .03em; }
+.camera-class-change span { display: inline-flex; align-items: center; gap: 2px; line-height: 1.42; }
+.camera-class-change img { transform: rotate(-90deg); }
+.camera-preview { position: relative; flex: 1 1 0; min-height: 160px; display: grid; place-items: center; background: #1b1b1b; border: 2px solid var(--camera-accent); border-radius: 10px; overflow: hidden; }
+.camera-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; font-size: 14px; color: #d2d2d2; }
+.camera-placeholder .button { min-height: 38px; width: auto; color: #fff; border-color: #6a6a6a; }
+.live-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hidden { display: none; }
+.camera-overlay { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.camera-overlay > * { pointer-events: auto; }
+.camera-overlay .error { width: 100%; }
+.camera-hint { padding: 8px 12px; border-radius: 8px; background: #000000a6; color: #fff; text-align: center; font-size: 12px; }
+.camera-retry.button { min-height: 36px; width: auto; background: #000000b3; color: #fff; border-color: #ffffff66; }
+.camera-file { color: #d2d2d2; text-decoration: underline; text-underline-offset: 3px; }
+.camera-controls { flex-shrink: 0; height: 73px; margin-top: 3px; display: grid; grid-template-columns: 1fr 73px 1fr; align-items: center; }
+.recent-button { justify-self: start; margin-left: 29px; width: 53px; height: 53px; padding: 0; border: 0; border-radius: 5px; background: #434343; overflow: hidden; }
+.recent-button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shutter { position: relative; width: 73px; height: 73px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
+.shutter img { position: absolute; display: block; }
+.shutter-ring { inset: 0; }
+.shutter-button { top: 4px; left: 4px; }
+/* Pressed (Figma "카메라 - 셔터 누를 때"): the inner circle turns red; also kept while the shot uploads. */
+.shutter-button--pressed { visibility: hidden; }
+.shutter[data-pressed] .shutter-button--pressed, .shutter:active:not(:disabled) .shutter-button--pressed { visibility: visible; }
+.shutter:disabled { opacity: .45; }
+/* Saving keeps the shutter looking normal (Figma "카메라 - 저장 중"); it is only locked to avoid double saves. */
+.shutter[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
+.count { justify-self: center; transform: translateX(15.5px); display: flex; flex-direction: column; align-items: center; line-height: 1.42; letter-spacing: .01em; }
+.count small { color: #d2d2d2; font-size: 14px; font-weight: 500; }
+.count strong { font-size: 24px; font-weight: 700; }
+.camera-tabbar {
+  flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 75px);
+  padding: 9px 0 max(42px, env(safe-area-inset-bottom, 0px));
+  background: #242424; border-radius: 25px;
+}
+.camera-tabbar button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; border-radius: 10px; }
+.camera-tabbar button > img:first-child { display: block; }
+.camera-tabbar-dot { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); }
+.camera-tabbar button:focus-visible { outline-color: #fff; }
+.split, .sheet-title { justify-content: space-between; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.photo-tile { aspect-ratio: 1.32; width: 100%; padding: 0; display: grid; place-items: center; color: var(--muted); font-size: 11px; overflow: hidden; }
+.photo-tile img, .import-thumb { width: 100%; height: 100%; object-fit: cover; }
+.photo-strip { display: flex; gap: 9px; overflow-x: auto; padding-bottom: 3px; }
+.photo-strip > div { flex: 0 0 108px; text-align: center; }
+.photo-strip small, .photo-grid small { font-size: 10px; color: var(--muted); display: block; margin-top: 4px; }
+.text-block { border-bottom: 1px solid var(--line); padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55; }
+.prewrap, .preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sticky-action { position: sticky; bottom: -24px; background: var(--surface); padding: 10px 0; margin-top: auto; }
+.detail-image { width: 100%; max-height: 420px; object-fit: contain; background: var(--soft); border-radius: 8px; }
+.sheet { border: 0; background: transparent; padding: 0; width: min(342px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto auto 12px; color: var(--ink); overflow: auto; }
+.sheet::backdrop { background: #15171a55; }
+.sheet-body { background: #f9f9f9; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 11px; }
+.sheet-handle { width: 44px; height: 2px; background: #797e83; margin: 5px auto; }
+.preview { padding: 10px; color: var(--muted); font-size: 12px; width: 100%; }
+.preview-clamp { max-height: 86px; overflow: hidden; }
+.check { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.import-thumb { width: 90px; height: 68px; border-radius: 6px; }
+.import-row { display: flex; gap: 10px; align-items: center; }
+.import-row .field { flex: 1; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.boot { padding: 24px; display: grid; gap: 12px; }
+@media (max-width: 430px) {
+  :root { background: var(--surface); }
+  .app-frame { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+}
+@media (min-height: 870px) and (min-width: 431px) {
+  .app-frame { box-shadow: 0 0 0 1px var(--line), 0 12px 40px #20232615; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.heading h1 { font-weight: 700; }
+/* Save notice over the preview — Figma "카메라 - 저장 중" / "카메라 - 저장 완료". */
+.camera-save-toast { position: absolute; z-index: 3; left: 11px; right: 10px; bottom: 10px; min-height: 46px; display: flex; align-items: center; gap: 10.65px; padding: 8px 12px 8px 17px; background: #242424; border: 1px solid #fff; border-radius: 10px; color: #fff; pointer-events: none; }
+.camera-save-toast p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.42; letter-spacing: .01em; }
+.camera-save-toast strong { font-weight: 700; }
+.camera-save-toast-icon { position: relative; flex-shrink: 0; width: 23.3466px; height: 23.3466px; }
+.camera-save-toast-icon img { position: absolute; display: block; }
+.camera-save-toast-icon > img:first-child { inset: 0; }
+.camera-save-toast-dots { left: 3.95px; top: 10px; }
+.camera-save-toast-check { left: 6px; top: 7px; }
+
+
+/* Safari uses the available viewport, including when its toolbar changes. */
+@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  :root, #root { background: var(--surface); }
+  html, body, #root { width: 100%; min-height: 100%; }
+  body { overflow: hidden; }
+  #root { height: 100vh; height: 100dvh; }
+  .app-frame {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    box-shadow: none;
+  }
+  .status-bar { display: none; }
+  .screen {
+    padding-left: clamp(16px, 6vw, 24px);
+    padding-right: clamp(16px, 6vw, 24px);
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+  .bottom-nav, .app-frame--camera .bottom-nav {
+    margin-inline: clamp(16px, 6vw, 24px);
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .bottom-nav button { min-height: 44px; }
+  .field input, .field select, .field textarea { font-size: 16px; }
+  .camera-preview { min-height: 160px; height: auto; }
+  .sheet {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+  }
+  .sheet-body {
+    border-radius: 16px 16px 0 0;
+    padding: 16px max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .sticky-action { bottom: calc(-1 * max(16px, env(safe-area-inset-bottom, 0px))); }
+  #root:has(.app-frame--camera) { background: #000; }
+}
+
+@media (min-width: 601px) and (pointer: fine), (min-width: 601px) and (min-height: 601px) {
+  .app-frame {
+    /* Same size as the Figma frame (402 × 874) so bars and cards keep the design's proportions. */
+    width: 402px;
+    height: min(874px, calc(100vh - 32px));
+    height: min(874px, calc(100dvh - 32px));
+  }
+  .screen { padding-inline: 24px; }
+}
+
+/* Archive main — Figma "아카이브 - 주차별 보기" (402 × 874). */
+.app-frame--archive, .archive-tabbar { font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-frame--archive { background: #ececec; }
+/* As in Figma, the list runs 22px under the tab bar (behind its fade), so six courses fit without scrolling. */
+.app-frame--archive .screen { padding: 0 clamp(16px, 6.8vw, 27px) 0 clamp(16px, 7vw, 28px); overflow-x: hidden; }
+.app-frame--archive .archive-tabbar { margin-top: -22px; z-index: 1; }
+.app-frame--archive .gallery { padding-bottom: 32px; }
+.archive-page { gap: 16px; padding-top: clamp(8px, 3dvh, 22px); }
+.archive-heading { display: flex; flex-direction: column; gap: 6.65px; margin: 0 0 7.75px 1px; line-height: 1.42; letter-spacing: .01em; }
+.archive-heading h1 { margin: 0; font-size: 24px; font-weight: 700; color: #000; }
+.archive-heading p { display: flex; align-items: center; gap: 6px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.archive-heading p img { transform: rotate(90deg); }
+.archive-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; height: 37px; padding: 2px; margin-bottom: 3px; background: #fff; border-radius: 18.5px; }
+.archive-switch button { border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 15px; font-weight: 500; line-height: 1.42; letter-spacing: .01em; }
+.archive-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
+.course-list { display: flex; flex-direction: column; gap: 16px; }
+.course-card { width: 100%; min-height: 83px; display: flex; align-items: center; gap: 17px; padding: 0 12px 0 15px; border: 0; border-radius: 10px; background: #fff; box-shadow: 3px 3px 5.2px #cfcfcf80; text-align: left; color: #000; }
+.course-card-folder { flex-shrink: 0; display: block; }
+.course-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.42; }
+.course-card-text strong { font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.course-card-text small { margin-top: -1px; color: #5d5d5d; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.course-card-chevron { flex-shrink: 0; transform: rotate(-90deg); margin-right: -4px; }
+.archive-tabbar {
+  position: relative; flex-shrink: 0; display: flex; justify-content: center; gap: clamp(40px, 22vw, 70px);
+  padding: 9px 0 max(32px, env(safe-area-inset-bottom, 0px));
+  background: #fffefd; border-radius: 25px; box-shadow: 0 -3px 4px #e0dcd8d6;
+}
+.archive-tabbar button { width: 49px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 0; color: #919191; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .03em; border-radius: 8px; }
+.archive-tabbar button.active { color: #d34d3e; }
+.archive-tabbar button img { display: block; margin-top: 7px; }
+/* Fades the course list into the tab bar. */
+/* Figma draws a 56px #ececec fade from 13% up, half of it under the bar; only the part above the bar shows. */
+.app-frame--archive .archive-tabbar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 29px; background: linear-gradient(to top, #ececec99, #ececec00); pointer-events: none; }
+
+/* Archive gallery — Figma "아카이브 - 갤러리 보기". Gray boxes in Figma are board photo slots. */
+.gallery { display: flex; flex-direction: column; gap: 23px; margin: 1px 6px 0; }
+/* Course filter pill — Figma "아카이브 - 갤러리 보기" (82 × 26 white pill). */
+.gallery-filter { display: flex; margin: -8px 0 5px -6px; }
+.gallery-day { display: flex; flex-direction: column; gap: 7px; }
+.gallery-day h3 { margin: 0; color: #251818; font-size: 16px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; }
+/* Photos wrap inside the screen width; nothing scrolls sideways. Tiles keep Figma's 139 × 99 shape. */
+.gallery-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gallery-photo { width: 100%; aspect-ratio: 139 / 99; padding: 0; border: 0; border-radius: 8px; background: #666; overflow: hidden; }
+.gallery-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Camera course sheet — Figma "카메라 - 과목 변경 클릭". Absolute inside .app-frame so the phone frame clips it. */
+.course-sheet-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: #000000b3; animation: course-sheet-fade .18s ease-out; }
+.course-sheet {
+  width: 100%; max-height: min(496px, calc(100% - 24px)); display: flex; flex-direction: column;
+  background: #ececec; border-radius: 27px 27px 0 0; color: #000; outline: none;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: course-sheet-up .22s ease-out;
+}
+/* Grab handle drawn like the iOS home indicator in the design (139 × 5, 17px from the top). */
+.course-sheet-handle { flex-shrink: 0; align-self: center; width: 139px; height: 5px; margin: 17px 0 26px; padding: 0; border: 0; border-radius: 100px; background: #000; }
+.course-sheet-handle:focus-visible { outline-offset: 6px; }
+.course-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 clamp(16px, 6.8vw, 27px) max(24px, env(safe-area-inset-bottom, 0px)) clamp(16px, 7vw, 28px); }
+.course-sheet-body .course-card { flex-shrink: 0; }
+.course-sheet-message { color: #5d5d5d; font-size: 13px; font-weight: 600; line-height: 1.42; }
+@keyframes course-sheet-up { from { transform: translateY(40px); opacity: .6; } }
+@keyframes course-sheet-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .course-sheet, .course-sheet-backdrop { animation: none; } }
+
+
+/* Course change confirmation — Figma 5:5098, centered within the phone frame. */
+.course-confirm-backdrop {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+  background: #000c; padding: 16px;
+}
+.course-confirm {
+  position: relative; width: min(308px, 100%); padding: 41px 32px 26px;
+  background: #fafafa; border-radius: 9px; color: #28312f;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.course-confirm p { margin: 0 0 19px; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.course-confirm-close {
+  position: absolute; top: 6px; right: 10px; width: 30px; height: 30px;
+  border: 0; background: transparent; color: #85817f; font-size: 24px; line-height: 1;
+}
+.course-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.course-confirm-actions button {
+  min-height: 35px; border: 0; border-radius: 9px; background: #b8b8b8;
+  color: #171717; font-size: 13px; font-weight: 600;
+}
+.course-confirm-actions button:last-child { background: #d34d3e; color: #fff; }
+@media (max-width: 350px) { .course-confirm { padding-inline: 20px; } }
+/* Course and week detail — Figma "과목별 화면" (402 × 874). The page scrolls; the bottom action stays put. */
+.app-frame--detail { background: #f7f7f7; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.app-frame--detail .screen { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.detail-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.detail-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; display: flex; flex-direction: column; padding: 3.5px 27px 24px 28px; line-height: 1.42; letter-spacing: .01em; }
+.detail-scroll > * { flex-shrink: 0; }
+.detail-scroll h1, .detail-scroll h2, .detail-scroll h3, .detail-scroll p { margin: 0; }
+.detail-back { position: relative; z-index: 1; width: 44px; height: 44px; margin-left: -3px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; }
+.detail-back img { display: block; transform: rotate(90deg); }
+/* Top bar of the detail screens: back arrow on the left, page name centered on the 402px frame. */
+.detail-topbar { position: relative; display: flex; align-items: center; height: 44px; }
+.detail-topbar .detail-topbar-title { position: absolute; left: 50%; top: 50%; width: 134px; margin: 0 0 0 -0.5px; transform: translate(-50%, -50%); color: #424242; font-size: 16px; font-weight: 700; line-height: normal; letter-spacing: 0; text-align: center; white-space: nowrap; }
+.detail-rule { width: auto; margin: 22.5px 5px 0 4px; border: 0; border-top: 1px solid #c9c9c9; }
+.detail-footer { flex-shrink: 0; display: flex; padding: 12px 27px max(43px, calc(env(safe-area-inset-bottom, 0px) + 12px)) 28px; }
+.detail-footer--end { justify-content: flex-end; padding: 0 32px max(53px, calc(env(safe-area-inset-bottom, 0px) + 16px)) 28px; }
+
+.course-detail-heading { display: flex; align-items: flex-start; gap: 17px; margin: 8.5px 0 0 4px; }
+.course-detail-heading > img { display: block; flex-shrink: 0; margin-top: 1px; }
+.course-detail-heading div { min-width: 0; display: flex; flex-direction: column; gap: 1.76px; }
+.course-detail-heading h1 { color: #000; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.course-detail-heading p { margin-left: 1px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.detail-section-head { display: flex; align-items: center; justify-content: space-between; margin: 23.5px 5.3px 10.5px 4px; }
+.detail-section-head h2 { color: #251818; font-size: 13px; font-weight: 600; }
+.week-list { display: flex; flex-direction: column; gap: 15px; }
+.week-card { position: relative; width: 100%; min-height: 80px; display: flex; flex-direction: column; align-items: flex-start; gap: 6.28px; padding: 14px 40px 14px 22px; border: 0; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; text-align: left; color: #000; line-height: 1.42; }
+.week-card-title { display: flex; align-items: center; gap: 9px; }
+.week-card-title strong { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.week-card-title small { color: #5d5d5d; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.week-card .date-chips { margin-left: -2px; }
+.week-card-chevron { position: absolute; right: 11.25px; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.date-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chip { height: 23px; display: inline-flex; align-items: center; padding: 0 7px; border-radius: 5px; background: #efefef; color: #5d5d5d; font-size: 11px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.date-chips--dark .date-chip { background: #dedede; }
+.add-photo-button { height: 37px; display: inline-flex; align-items: center; gap: 5.7px; padding: 0 15px 0 17.35px; border: 0; border-radius: 50px; background: #d34d3e; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .01em; box-shadow: 0 2px 6px #d34d3e33; }
+.add-photo-button img, .export-button img { display: block; flex-shrink: 0; }
+
+.week-detail-heading { margin: 6.5px 0 0 4px; display: flex; flex-direction: column; gap: 1.54px; }
+.week-detail-heading p { min-height: 18.46px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.week-detail-heading div { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.week-detail-heading h1 { color: #000; font-size: 22px; font-weight: 700; }
+.detail-rule--week { margin-top: 14.26px; }
+.week-photos { margin-top: 13.5px; padding: 11.85px 0 11.8px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; overflow: hidden; }
+.week-photos-head { display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 16px; }
+.week-photos-head h2 { color: #000; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.view-all { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: #5d5d5d; font-size: 11px; font-weight: 600; letter-spacing: .01em; line-height: 1.42; }
+.view-all img { transform: rotate(-90deg); }
+.week-photos .empty { margin: 10px 15px 0; }
+/* The strip scrolls on its own; the page never moves sideways. */
+/* One horizontal row only: never scrolls up and down; vertical swipes and wheel go to the page. */
+.week-photo-strip { display: flex; align-items: flex-start; gap: 6px; margin-top: 11.85px; padding: 0 15px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.week-photo-strip figure { flex-shrink: 0; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.week-photo-strip button { width: 114px; height: 81px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #666; }
+.week-photo-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.week-photo-strip figcaption { color: #666; font-size: 10px; font-weight: 500; letter-spacing: .01em; line-height: 1.42; }
+.week-text-switch { margin: 22px 0 0; height: 37px; padding: 1px; border: 1px solid #e9e9e9; box-sizing: border-box; }
+.week-text-switch button { font-size: 14px; }
+.week-text-day { display: flex; flex-direction: column; gap: 11.12px; margin-top: 18px; }
+.week-text-day + .week-text-day { margin-top: 27px; }
+.week-text-day h3 { margin-left: 4px; color: #251818; font-size: 14px; font-weight: 600; }
+.week-text-card { display: flex; flex-direction: column; padding: 13px 25px 18px 18px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; }
+.week-text-switch + .notice, .week-text-switch + .week-text-card, .week-text-switch + .empty { margin-top: 18px; }
+.week-text-entry { display: flex; flex-direction: column; align-items: flex-start; }
+.week-text-entry + .week-text-entry { margin: 11px -11px 0 -4px; padding: 10.5px 11px 0 4px; border-top: 1px solid #c9c9c9; }
+.week-text-label { padding: 0; border: 0; background: transparent; color: #5d5d5d; font-size: 10px; font-weight: 400; letter-spacing: .01em; line-height: 1.42; }
+.week-text-entry p, .week-summary-text { margin-top: 13.8px; color: #000; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.week-summary-text { margin-top: 0; }
+.week-text-retry { margin-top: 8px; padding: 0; border: 0; background: transparent; color: #d34d3e; font-size: 12px; font-weight: 600; }
+.detail-scroll .week-text-note { margin: 12px 0 0 4px; color: #7a7a7a; font-size: 11px; font-weight: 500; }
+.detail-scroll > .button, .detail-scroll > .notice { margin-top: 12px; }
+.export-button { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 14px; background: #d34d3e; color: #fff; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+.export-button:disabled { opacity: .5; }
+
+/* Export sheet — Figma "내보내기 화면". Reuses the camera course sheet shell; the button stays at the bottom. */
+/* Figma: the sheet starts 158px below the top of the frame; content that does not fit scrolls inside it. */
+.export-sheet { height: calc(100% - 158px); max-height: none; background: #f7f7f7; }
+/* Same 17px gap below the handle as above it; scrolled content disappears there instead of touching the handle. */
+.export-sheet-handle { margin: 17px 0; }
+.export-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 6px 27px 16px 28px; line-height: 1.42; letter-spacing: .01em; }
+.export-sheet-body > * { flex-shrink: 0; }
+.export-sheet-body h2, .export-sheet-body h3, .export-sheet-body p { margin: 0; }
+.export-sheet-body h2 { margin-left: 4px; color: #000; font-size: 22px; font-weight: 700; }
+.export-sheet-body .export-sheet-sub { margin: 5.76px 0 0 4px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.export-sheet-body h3 { margin: 23.5px 0 6.94px 4px; color: #000; font-size: 18px; font-weight: 600; }
+.export-sheet-sub + h3 { margin-top: 21.54px; }
+.export-switch { display: grid; height: 37px; padding: 1px 2px; border: 1px solid #e9e9e9; border-radius: 18.5px; background: #fff; }
+.export-switch--2 { grid-template-columns: 1fr 1fr; gap: 5px; }
+.export-switch--3 { grid-template-columns: repeat(3, 1fr); }
+.export-switch--4 { grid-template-columns: repeat(4, 1fr); }
+.export-switch button { min-width: 0; padding: 0; border: 0; border-radius: 16.5px; background: transparent; color: #251818; font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.export-switch button.selected { background: #d34d3e; color: #fff; font-weight: 600; }
+.export-box { display: block; width: 100%; padding: 16px 18px 16px 17px; border: 1px solid #e9e9e9; border-radius: 14px; background: #fff; color: #000; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; resize: none; }
+/* The preview grows with its text; the sheet body scrolls when everything does not fit. */
+.export-sheet-body > .export-preview { flex: none; min-height: 174px; overflow: hidden; resize: none; white-space: pre-wrap; }
+/* Thin rounded gray scrollbar on the sheet, shown only while scrolling (Chrome/Safari draw it with ::-webkit-scrollbar). */
+.export-sheet-body { scrollbar-width: auto; scrollbar-color: auto; }
+/* The scrollbar sits inside the right padding (`--sb` = its width), so the content keeps equal 28px margins on both sides. */
+.export-sheet-body { padding-right: max(0px, calc(28px - var(--sb, 0px))); }
+.export-sheet-body::-webkit-scrollbar { display: block; width: 13px; height: 0; }
+.export-sheet-body::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
+.export-sheet-body::-webkit-scrollbar-thumb { border: solid transparent; border-width: 3px 6px 3px 3px; border-radius: 10px; background: transparent; background-clip: padding-box; }
+.export-sheet-body.is-scrolling::-webkit-scrollbar-thumb { background-color: #b5b5b5; }
+@supports (-moz-appearance: none) {
+  .export-sheet-body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .export-sheet-body.is-scrolling { scrollbar-color: #b5b5b5 transparent; }
+}
+.export-custom { height: 72px; margin-top: 8px; }
+.export-custom::placeholder { color: #9a9a9a; }
+.export-check { display: flex; align-items: center; gap: 6px; margin: 10px 0 0 4px; color: #5d5d5d; font-size: 12px; font-weight: 500; }
+.export-check input { width: 14px; height: 14px; margin: 0; accent-color: #d34d3e; }
+.export-sheet-body .export-hint { margin: 10px 0 0 4px; color: #7a7a7a; font-size: 11px; font-weight: 500; }
+.export-hint--notice { color: #b2453a; }
+.export-sheet-body .error { margin-top: 10px; }
+.export-sheet-footer { flex-shrink: 0; padding: 12px 27px max(43px, calc(env(safe-area-inset-bottom, 0px) + 12px)) 28px; }
+.export-sheet-footer .export-button { width: 100%; }
+.course-sheet-backdrop:has(.export-sheet) { background: #000000cc; }
+/* Dropdown — replaces native selects so the option menu matches the app (components/Dropdown.tsx). */
+.dropdown { position: relative; display: inline-flex; min-width: 0; }
+.dropdown-trigger { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.42; letter-spacing: .01em; border-radius: 6px; }
+.dropdown-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-chevron { display: block; flex-shrink: 0; transition: transform .16s ease; }
+.dropdown-chevron.flip { transform: rotate(180deg); }
+.dropdown.is-open .dropdown-chevron { transform: rotate(180deg); }
+.dropdown.is-open .dropdown-chevron.flip { transform: none; }
+.dropdown-trigger:focus-visible { outline: 2px solid #d34d3e66; outline-offset: 3px; }
+.dropdown-menu {
+  position: fixed; z-index: 1000; min-width: 132px; max-width: min(280px, calc(100vw - 24px)); max-height: 252px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #efefef; border-radius: 14px;
+  box-shadow: 0 10px 28px #1f1a1a1f, 0 2px 6px #1f1a1a0f; outline: none;
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: dropdown-in .14s ease-out; transform-origin: top;
+}
+.dropdown-menu--end { transform-origin: top right; }
+.dropdown-menu--up { transform-origin: bottom; }
+.dropdown-menu li { position: relative; display: flex; align-items: center; min-height: 38px; padding: 0 34px 0 12px; border-radius: 9px; color: #251818; font-size: 13px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; cursor: pointer; user-select: none; }
+.dropdown-menu li.active { background: #f5f3f2; }
+.dropdown-menu li.selected { color: #d34d3e; font-weight: 600; }
+.dropdown-menu li.selected::after { content: ""; position: absolute; right: 14px; top: 50%; width: 5px; height: 9px; margin-top: -6px; border: solid #d34d3e; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@keyframes dropdown-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .dropdown-menu { animation: none; } .dropdown-chevron { transition: none; } }
+/* Course sort ("최신순") and gallery course filter keep their Figma text styles. */
+.detail-sort .dropdown-trigger { color: #5d5d5d; font-size: 12px; font-weight: 600; }
+.gallery-filter-dropdown .dropdown-trigger { height: 26px; gap: 5.2px; padding: 0 12.4px 0 14px; border-radius: 18.5px; background: #fff; color: #575757; font-size: 11px; font-weight: 600; }
+/* Form rows (<Field>): full-width trigger with the chevron at the end. */
+.dropdown--field { display: flex; width: 100%; }
+.dropdown--field .dropdown-trigger { width: 100%; justify-content: space-between; gap: 8px; padding: 2px 0; color: var(--ink); font-size: 15px; text-align: left; }
+.dropdown--field .dropdown-trigger:disabled { opacity: .52; }
+.dropdown--field .dropdown-menu { max-width: none; }
+@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) { .dropdown--field .dropdown-trigger { font-size: 16px; } .dropdown-menu li { min-height: 42px; font-size: 14px; } }
+.archive-tabbar-tint { display: block; width: 30px; height: 30px; margin-top: 7px; background: #d34d3e; -webkit-mask: no-repeat center / 30px 30px; mask: no-repeat center / 30px 30px; }
+/* Why the export button is off, right above it. */
+.export-blocked { margin: 0 4px 10px; color: #b2453a; font-size: 12px; font-weight: 600; line-height: 1.42; letter-spacing: .01em; text-align: center; }
+/* Weekly summary card — Figma "과목 - 요약본". */
+.week-summary-card { margin-top: 18px; padding: 16px 25px 13px 18px; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px #cfcfcf33; color: #000; }
+.week-summary-card section + section { margin: 15px -11px 0 -4px; padding: 11.5px 11px 0 4px; border-top: 1px solid #c9c9c9; }
+.week-summary-card h3 { margin: 0; color: #251818; font-size: 15px; font-weight: 700; line-height: 1.42; letter-spacing: .01em; }
+.week-summary-card p, .week-summary-card ul { margin: 0; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .01em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.week-summary-card h3 + p { margin-top: 11.85px; }
+.week-summary-card h3 + ul { margin-top: 8.85px; }
+.week-summary-card p + p, .week-summary-card p + ul, .week-summary-card ul + p, .week-summary-card ul + ul { margin-top: 8px; }
+.week-summary-card ul { padding-left: 18px; list-style: disc; }
+/* The export button floats over the page with the Figma fade (#f7f7f7 from 70%) behind it. */
+.detail-page { position: relative; }
+.detail-footer--fade { position: absolute; left: 0; right: 0; bottom: 0; padding-top: 40px; background: linear-gradient(to top, #f7f7f7 69.712%, #ececec00); pointer-events: none; }
+.detail-footer--fade > * { pointer-events: auto; }
+.detail-scroll--fade { padding-bottom: calc(131px + 12px + env(safe-area-inset-bottom, 0px)); }
+/* All photos of a week — Figma "과목 - 원본 사진 전체 보기". */
+.detail-rule--photos { margin-top: 24.26px; }
+.photos-days { display: flex; flex-direction: column; gap: 27px; margin: 18.5px 6px 0 4px; }
+.detail-scroll .photos-day h3 { margin: 0 0 7.28px 2px; color: #251818; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+.photos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 7px; }
+.photos-grid figure { margin: 0; aspect-ratio: 165 / 117; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #666; }
+.photos-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.week-summary-card li + li { margin-top: 6px; }
+
+/* Settings main — Figma "설정 메인 화면" (69:7131). */
+.settings-home { display: flex; flex-direction: column; gap: 15px; }
+.settings-home .archive-heading { margin-bottom: 0; }
+.settings-profile, .settings-item { position: relative; display: flex; align-items: center; width: 100%; border: 0; background: #fff; color: #000; text-align: left; font: inherit; cursor: pointer; box-shadow: 2px 2px 5.2px 0 #cfcfcf33; }
+.settings-profile { flex-shrink: 0; height: 99px; gap: 15px; padding: 3px 0 0 21px; border-radius: 14px; }
+.settings-profile > img { flex-shrink: 0; }
+.settings-profile > span, .settings-item-text { display: flex; flex-direction: column; min-width: 0; }
+.settings-profile strong { font-size: 22px; font-weight: 700; line-height: normal; }
+.settings-profile small { margin-top: 5px; color: #858585; font-size: 14px; font-weight: 600; line-height: normal; }
+.settings-chevron { position: absolute; right: 12.25px; top: 50%; display: grid; place-items: center; width: 8.5px; height: 14.5px; margin-top: -7.25px; }
+.settings-chevron img { flex-shrink: 0; max-width: none; transform: rotate(-90deg); }
+.settings-menu { display: flex; flex-direction: column; gap: 11px; margin-top: 11px; }
+.settings-item { height: 69.5px; gap: 17px; padding: 0 34px 0 13px; border-radius: 14px; }
+.settings-item-icon { display: grid; flex-shrink: 0; place-items: center; width: 45px; height: 45px; border-radius: 10px; background: #fdefeb; }
+.settings-item-text strong { font-size: 16px; font-weight: 700; line-height: 1.42; letter-spacing: .01em; }
+.settings-item-text small { margin-top: 2px; overflow: hidden; color: #5d5d5d; font-size: 12px; font-weight: 500; line-height: 1.42; text-overflow: ellipsis; white-space: nowrap; }
+.settings-profile:focus-visible, .settings-item:focus-visible { outline: 2px solid #d34d3e; outline-offset: 2px; }
+.settings-profile:active, .settings-item:active { background: #f7f7f7; }
+
+/* Add photos — Figma "사진 추가" (61:6853 picker, 5:6743 week sheet). */
+.import-heading { margin: 8.5px 0 0 2px; display: flex; flex-direction: column; gap: 1.5px; line-height: 1.42; letter-spacing: .01em; }
+.import-heading h1 { margin: 0; color: #000; font-size: 22px; font-weight: 700; }
+.import-heading p { margin: 0 0 0 1px; color: #4e4545; font-size: 13px; font-weight: 600; }
+.detail-rule--import { margin-top: 22.8px; }
+.import-toolbar { display: flex; align-items: flex-end; justify-content: space-between; margin: 23.5px 6px 0 4px; line-height: 1.42; letter-spacing: .01em; font-size: 13px; font-weight: 600; }
+.import-album { display: inline-flex; align-items: center; gap: 4.3px; padding: 0; border: 0; background: transparent; color: #5d5d5d; font: inherit; cursor: pointer; }
+.import-album img { display: block; flex-shrink: 0; }
+.import-count { color: #d34d3e; }
+.import-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 15px 0 0 1px; }
+.import-tile, .import-pick { position: relative; aspect-ratio: 110 / 90; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; }
+.import-tile { border: 0; background: #e9e9e9; }
+.import-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.import-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.import-tile--on::after { box-shadow: inset 0 0 0 1.5px #d34d3e; }
+.import-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid #a7a6a8; border-radius: 50%; background: #ffffffe6; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+.import-tile--on .import-check { border-color: #d34d3e; background: #d34d3e; }
+.import-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px dashed #c9c9c9; background: #fff; color: #7a7a7a; font-size: 12px; font-weight: 600; }
+.import-pick span { color: #a7a6a8; font-size: 24px; font-weight: 400; line-height: 1; }
+.import-tile:focus-visible, .import-pick:focus-visible, .import-album:focus-visible, .import-week:focus-visible { outline: 2px solid #d34d3e; outline-offset: 2px; }
+.import-sheet .export-sheet-sub + .import-strip { margin-top: 10px; }
+.import-strip { display: flex; gap: 7px; margin: 10px -27px 0 2px; padding-right: 27px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.import-strip::-webkit-scrollbar { display: none; }
+.import-strip img { flex: 0 0 110px; width: 110px; height: 90px; border-radius: 8px; object-fit: cover; background: #e9e9e9; }
+.import-sheet-rule { width: auto; margin: 28px 5px 0 4px; border: 0; border-top: 1px solid #c9c9c9; }
+.import-sheet .import-sheet-rule + h3 { margin-top: 24.5px; margin-bottom: 9px; }
+.import-weeks { display: flex; flex-direction: column; gap: 12px; }
+.import-week { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6.3px; width: 100%; min-height: 80px; padding: 14px 16px 14px 72px; border: 0; border-radius: 14px; background: #fff; box-shadow: 2px 2px 5.2px 0 #cfcfcf33; color: #000; text-align: left; font: inherit; cursor: pointer; }
+.import-week strong { font-size: 16px; font-weight: 600; line-height: 1.42; }
+.import-week .date-chips { margin-left: -2px; }
+.import-week--on { background: #fae7e6; box-shadow: inset 0 0 0 1.5px #d34d3e, 2px 2px 5.2px 0 #cfcfcf33; }
+.import-week--on .date-chip { background: #d34d3e; color: #fae7e6; }
+.import-radio { position: absolute; left: 26px; top: 50%; width: 24px; height: 24px; margin-top: -12px; }
+.import-radio img { position: absolute; inset: 0; display: block; }
+.import-radio .import-radio-dot { inset: 5px; }
+.import-sheet .export-sheet-body .export-sheet-sub { margin-top: 0; }
+
+/* Home screen — Figma "홈 화면" (69:7392). The wallpaper is the design's own render; the widget on it is live.
+   --u is one Figma px, so the widget scales with the frame width. */
+.app-frame--home { padding: 0 !important; background: #8d8d8d; }
+.home { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: inline-size; --u: calc(100cqw / 402); user-select: none; -webkit-user-select: none; }
+.home-wallpaper { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: auto; pointer-events: none; }
+.home-widget {
+  position: absolute; left: calc(19.9 * var(--u)); top: calc(88.4 * var(--u)); width: calc(175.6 * var(--u)); height: calc(178.8 * var(--u));
+  padding: 0; border: 0; border-radius: calc(27 * var(--u)); color: #fff; text-align: left;
+  background: radial-gradient(130% 110% at 100% 0%, #d85743 0%, #cd4738 45%, #c63e31 100%);
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: transform .15s ease;
+}
+.home-widget:active { transform: scale(.97); }
+.home-widget > span { position: absolute; left: calc(19.6 * var(--u)); right: calc(20 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-widget-label { top: calc(18.5 * var(--u)); font-size: calc(15.7 * var(--u)); font-weight: 600; line-height: 1.4; }
+.home-widget-course { top: calc(42.2 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 700; line-height: 1.4; letter-spacing: -.01em; }
+.home-widget-meta { top: calc(84.3 * var(--u)); font-size: calc(14.6 * var(--u)); font-weight: 400; line-height: 1.4; color: rgb(255 255 255 / .8); }
+.home-widget-rule { top: calc(114.2 * var(--u)); height: 1px; background: rgb(255 255 255 / .32); }
+.home-widget-action { top: calc(136.25 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 600; line-height: 1.4; }
+.home-widget-camera { position: absolute; left: calc(119.1 * var(--u)); top: calc(124 * var(--u)); width: calc(41.6 * var(--u)); height: calc(41.6 * var(--u)); pointer-events: none; }
