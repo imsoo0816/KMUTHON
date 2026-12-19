@@ -59,7 +59,7 @@ function App() {
   let screen: React.ReactNode;
   if (['auth','semester','timetable','course-form','preference'].includes(page)) screen = <Onboarding route={route} />;
   else if (page === 'camera') screen = <CameraPage />;
-  else if (page === 'archive') screen = <ArchivePage />;
+  else if (page === 'archive') screen = <ArchivePage initialView={route.view} photoId={route.photoId} />;
   else if (page === 'course' && route.courseId) screen = <CoursePage courseId={route.courseId} />;
   else if (page === 'week' && route.courseId && route.week) screen = <WeekPage courseId={route.courseId} week={route.week} />;
   else if (page === 'photos' && route.courseId && route.week) screen = <PhotosPage courseId={route.courseId} week={route.week} />;
