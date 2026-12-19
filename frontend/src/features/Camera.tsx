@@ -5,19 +5,32 @@ import { useApp } from '../lib/app-context';
 import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, uploadFailure } from '../lib/capture';
 import { useAction, useResource } from '../lib/hooks';
 import { createId } from '../lib/id';
+import clockIcon from '../assets/camera/clock.svg';
+import chevronIcon from '../assets/camera/chevron.svg';
+import shutterRing from '../assets/camera/shutter-ring.svg';
+import shutterButton from '../assets/camera/shutter-button.svg';
+import shutterButtonPressed from '../assets/camera/shutter-button-pressed.svg';
 
+import { CameraSaveToast, type SaveStatus } from '../components/CameraSaveToast';
 import { weekdays, type Course, type CurrentClass, type Photo, type Week } from '../lib/types';
 
 interface Shot { file: Blob; id: string; at: string }
 /** Where to save. null lets the server classify by the capture time. */
 interface Target { courseId: string; week: number; manual: boolean }
+/** How long the "저장되었습니다" notice stays (spec §4.3: about 2 seconds). */
+const SAVED_NOTICE_MS = 2000;
+function classLabel(name: string, week: number) { return name ? `${name} / ${week}주차` : `${week}주차`; }
 
 export function CameraPage() {
-  const { semester, notify, go, toast } = useApp();
+  const { semester, notify, go } = useApp();
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [cameraState, setCameraState] = useState<'idle' | 'ready' | 'denied'>('idle');
+  const [pressed, setPressed] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null);
+  const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(statusTimer.current), []);
   const [current, setCurrent] = useState<CurrentClass>();
   const [classError, setClassError] = useState('');
   // A manual selection lasts for this capture session: until the tab is left or the day changes (spec §6.3).
@@ -97,12 +110,22 @@ export function CameraPage() {
     setRecent(photo); setRetry(null); setRevision(n => n + 1);
     if (target?.manual) setManualCount(n => n + 1);
     else void refreshClass();
+    // Shown on the camera as the Figma "저장 완료" notice; the app toast covers leaving the tab mid-save.
+    showStatus({ kind: 'saved', label: classLabel(name, photo.weekNumber) }, SAVED_NOTICE_MS);
     notify(`${name ? `${name} · ` : ''}${photo.weekNumber}주차에 저장했어요.`);
+  }
+  function showStatus(next: SaveStatus | null, hideAfterMs?: number) {
+    clearTimeout(statusTimer.current); setSaveStatus(next);
+    if (hideAfterMs) statusTimer.current = setTimeout(() => setSaveStatus(null), hideAfterMs);
   }
   /** Upload one shot and turn each failure into the matching next step (spec §4.3, §8.5). */
   async function attempt(shot: Shot, target: Target | null): Promise<void> {
+    // Without a target the server places the shot by its capture time, so the class is not known yet.
+    const name = target ? courses.data?.find(c => c.id === target.courseId)?.name || (auto?.course.id === target.courseId ? auto.course.name : '') : '';
+    showStatus({ kind: 'saving', label: target ? classLabel(name, target.week) : '' });
     try { saved(await send(shot, target), target); }
     catch (e) {
+      showStatus(null);
       const kind = uploadFailure(e);
       if (kind === 'reclassify' && target && !target.manual) {
         // The class changed since the screen was loaded: save where the capture time belongs.
@@ -141,40 +164,66 @@ export function CameraPage() {
       void action.run(() => attempt(retry, target));
     }
   }
+  /** Figma "카메라 - 셔터 누를 때": red while held. While the shot uploads the shutter is gray again ("카메라 - 저장 중"). */
+  function pressShutter() {
+    setPressed(true);
+    // The button can become disabled while held, so release on the window, not the button.
+    const release = () => { setPressed(false); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); };
+    window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
+  }
   function shutter() {
     if (cameraState !== 'ready' || !video.current?.videoWidth) { void enableCamera(); return; }
     const canvas = document.createElement('canvas');
     canvas.width = video.current.videoWidth; canvas.height = video.current.videoHeight;
     canvas.getContext('2d')?.drawImage(video.current, 0, 0);
-    canvas.toBlob(blob => { if (blob) void savePhoto(blob); else notify('촬영하지 못했어요. 다시 시도해 주세요.'); }, 'image/jpeg', 0.92);
+    canvas.toBlob(blob => { if (blob) void savePhoto(blob); else action.setError('촬영하지 못했어요. 다시 시도해 주세요.'); }, 'image/jpeg', 0.92);
   }
   if (!semester) return <Notice>먼저 학기와 시간표를 등록해 주세요.</Notice>;
   const count = manual ? manualCount : auto?.sessionPhotoCount || 0;
+  const badge = !selectedId ? '수업 없음' : manual ? '직접 지정' : '현재 수업';
+  const time = selectedWeek ? `${selectedWeek}주차${auto && !manual ? ` ${auto.schedule.startTime}~${auto.schedule.endTime}` : ''}` : '';
+  const scheduleLabel = auto && !manual ? `${weekdays[auto.schedule.weekday - 1]} ${auto.schedule.startTime}부터 ${auto.schedule.endTime}까지` : '';
   return <div className="camera-layout">
-    <ErrorNotice message={classError || action.error} />
-    <div className="camera-class">
-      <small>{selectedId ? manual ? '이번 촬영 · 직접 지정' : '시간표 자동 인식 · 저장할 수업' : '현재 등록된 수업 없음'}</small>
-      <button onClick={openSelection}>{selectedId ? `${selectedName} · ${selectedWeek}주차   변경 ›` : '저장할 과목 선택 ›'}</button>
-      {auto && !manual && <small>{weekdays[auto.schedule.weekday - 1]} {auto.schedule.startTime}–{auto.schedule.endTime}</small>}
-    </div>
+    <section className="camera-class" aria-label="저장할 수업">
+      <div className="camera-class-meta">
+        <span className={`camera-badge ${selectedId ? '' : 'camera-badge--empty'}`}>{badge}</span>
+        {time && <span className="camera-class-time" aria-label={scheduleLabel || undefined}><img src={clockIcon} alt="" width={12.3} height={12.3} />{time}</span>}
+      </div>
+      <strong className="camera-class-name">{selectedId ? selectedName : '저장할 과목을 선택해 주세요'}</strong>
+      <button type="button" className="camera-class-change" onClick={openSelection} aria-label={selectedId ? '저장할 수업 변경' : '저장할 수업 선택'}>
+        <span>{selectedId ? '변경' : '선택'}<img src={chevronIcon} alt="" width={7} height={4} /></span>
+      </button>
+    </section>
     <div className="camera-preview">
-      {toast && <div className="camera-toast" role="status">✓　{toast}<small>계속해서 촬영할 수 있어요.</small></div>}
       <video ref={video} autoPlay muted playsInline className={cameraState === 'ready' ? 'live-video' : 'hidden'} />
       {cameraState !== 'ready' && <div className="camera-placeholder">
-        {cameraState === 'denied' ? <><strong>카메라 권한이 필요해요.</strong><span>브라우저 설정에서 카메라 접근을 허용해 주세요.</span><Button variant="secondary" onClick={() => void enableCamera()}>다시 허용</Button></> : <><span>실시간 카메라<br />판서 영역</span><Button variant="secondary" onClick={() => void enableCamera()}>카메라 켜기</Button></>}
+        {cameraState === 'denied'
+          ? <><strong>카메라 권한이 필요해요.</strong><span>브라우저 설정에서 카메라 접근을 허용해 주세요.</span><Button variant="secondary" onClick={() => void enableCamera()}>다시 허용</Button></>
+          : <><span>판서를 화면 안에 맞춰 촬영해요.</span><Button variant="secondary" onClick={() => void enableCamera()}>카메라 켜기</Button></>}
+        <button type="button" className="text-link camera-file" disabled={!selectedId || action.busy} onClick={() => fileInput.current?.click()}>기기 카메라로 촬영하기</button>
       </div>}
+      <div className="camera-overlay">
+        <ErrorNotice message={classError || action.error} />
+        {!selectedId && !classError && <p className="camera-hint">촬영하기 전에 저장할 과목을 선택해 주세요.</p>}
+        {retry && !action.busy && <Button variant="secondary" className="camera-retry" onClick={() => void savePhoto(retry.file, retry.id, retry.at)}>저장 다시 시도</Button>}
+      </div>
+      {saveStatus && <CameraSaveToast {...saveStatus} />}
     </div>
-    <p className="camera-hint">{selectedId ? '셔터를 누르면 자동 저장돼요.' : '촬영하기 전에 저장할 과목을 선택해 주세요.'}</p>
-    {retry && !action.busy && <Button variant="secondary" onClick={() => void savePhoto(retry.file, retry.id, retry.at)}>저장 다시 시도</Button>}
     <div className="camera-controls">
-      <button className="recent-button" onClick={() => setSheet('recent')}><span>{recent ? <img src={imageUrl(recent.imageUrl)} alt="최근 촬영" /> : '최근 기록'}</span><small>최근 촬영</small></button>
-      <button className="shutter" aria-label="촬영 및 자동 저장" disabled={!selectedId || action.busy} onClick={shutter}><span /></button>
-      <div className="count"><strong>{count}장</strong><small>이번 수업</small></div>
+      <button type="button" className="recent-button" aria-label="최근 촬영 보기" onClick={() => setSheet('recent')}>
+        {recent && <img src={imageUrl(recent.thumbnailUrl || recent.imageUrl)} alt="" />}
+      </button>
+      <button type="button" className="shutter" aria-label="촬영 및 자동 저장" aria-busy={action.busy} data-pressed={pressed || undefined} disabled={!selectedId || action.busy} onClick={shutter}
+        onPointerDown={pressShutter} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') pressShutter(); }} onKeyUp={() => setPressed(false)} onBlur={() => setPressed(false)}>
+        <img className="shutter-ring" src={shutterRing} alt="" width={73} height={73} />
+        <img className="shutter-button" src={shutterButton} alt="" width={65} height={65} />
+        <img className="shutter-button shutter-button--pressed" src={shutterButtonPressed} alt="" width={65} height={65} />
+      </button>
+      <div className="count" aria-label={`현재 수업에 저장한 사진 ${count}장`}><small>현재 수업</small><strong>{count}장</strong></div>
     </div>
     <input ref={fileInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => {
       const file = e.target.files?.[0]; if (file && selectedId) void savePhoto(file); e.target.value = '';
     }} />
-    {cameraState !== 'ready' && <button className="text-link camera-file" disabled={!selectedId || action.busy} onClick={() => fileInput.current?.click()}>기기 카메라로 촬영하기</button>}
     {sheet === 'select' && <Sheet title="저장할 수업 선택" close={() => { setSheet(null); setAwaitingSelection(false); }}>
       <p className="muted">이번 촬영에서 사용할 과목을 한 번만 지정해요.</p>
       <Field label="과목"><select value={courseId} onChange={e => setCourseId(e.target.value)}>{!courses.data?.length && <option value="">등록된 과목 없음</option>}{courses.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
