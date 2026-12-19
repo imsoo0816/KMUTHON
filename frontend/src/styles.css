@@ -403,3 +403,13 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .detail-view-all img { width: 8px; height: 5px; transform: rotate(-90deg); }
 .archive-detail-page .detail-text-card { min-height: 290px; padding: 18px 20px; }
 .week-detail-page .sticky-action { background: #f7f7f7; }
+
+/* Refresh the archive by pulling upward at the end of the list. */
+.archive-refresh { position: relative; min-height: 100%; }
+.archive-refresh-action { display: flex; justify-content: center; padding: 12px 0 4px; }
+.archive-refresh-action button { min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #5d5d5d; font-size: 13px; text-decoration: underline; }
+.archive-refresh-indicator {
+  position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%);
+  padding: 8px 14px; border-radius: 20px; background: #323438; color: #fff;
+  font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px #0003;
+}
