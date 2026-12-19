@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, ErrorNotice, Notice, Sheet } from '../components/ui';
 import { get, imageUrl, upload } from '../lib/api';
 import { useApp } from '../lib/app-context';
-import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, uploadFailure } from '../lib/capture';
+import { DISCARD_MESSAGE, NEEDS_SELECTION_MESSAGE, localDate, msUntilClassEnd, msUntilNextClassStart, uploadFailure } from '../lib/capture';
 import { useAction, useResource } from '../lib/hooks';
 import { createId } from '../lib/id';
 import clockIcon from '../assets/camera/clock.svg';
@@ -46,8 +46,8 @@ export function CameraPage() {
   const [awaitingSelection, setAwaitingSelection] = useState(false);
   const action = useAction();
   const courses = useResource(() => semester ? get<Course[]>('/semesters/' + semester.id + '/courses') : Promise.resolve([]), [semester?.id]);
-  // Schedules for the course sheet, loaded when it opens.
-  const courseDetails = useResource(() => sheet === 'select' && courses.data ? Promise.all(courses.data.map(c => get<CourseDetail>('/courses/' + c.id))) : Promise.resolve(undefined), [sheet === 'select', courses.data?.map(c => c.id)]);
+  // The timetable: shown in the course sheet and used to catch the start of the next class.
+  const courseDetails = useResource(() => courses.data ? Promise.all(courses.data.map(c => get<CourseDetail>('/courses/' + c.id))) : Promise.resolve(undefined), [courses.data?.map(c => c.id)]);
   const refreshClass = useCallback(async () => {
     if (!semester) return;
     try {
@@ -67,6 +67,17 @@ export function CameraPage() {
     const timer = setTimeout(() => void refreshClass(), ms + 1000);
     return () => clearTimeout(timer);
   }, [current, semester, refreshClass]);
+  // With no class on now, re-check the moment the next timetable class starts, so its course appears
+  // in the header and the shutter unlocks right away instead of up to one polling interval later.
+  const timetable = courseDetails.data?.flatMap(c => c.schedules);
+  const timetableKey = JSON.stringify(timetable);
+  useEffect(() => {
+    if (!semester || !timetable || current?.status === 'matched') return;
+    const ms = msUntilNextClassStart(timetable, semester.timezone);
+    if (ms === null) return;
+    const timer = setTimeout(() => void refreshClass(), ms + 1000);
+    return () => clearTimeout(timer);
+  }, [current, semester, refreshClass, timetableKey]);
   // Returning to the app (phone unlocked, tab switched) can cross a class boundary.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshClass(); };

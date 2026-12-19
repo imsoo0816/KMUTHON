@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { localDate, msUntilClassEnd, uploadFailure } from './capture';
+import { localDate, msUntilClassEnd, msUntilNextClassStart, uploadFailure } from './capture';
 import type { CurrentClass } from './types';
 
 const err = (code: string, status = 409) => new ApiError('x', code, status);
@@ -29,5 +29,22 @@ describe('수업 종료 시각까지 남은 시간', () => {
   });
   it('수동 지정 만료 판단용 날짜', () => {
     expect(localDate(new Date('2026-09-13T15:30:00Z'), 'Asia/Seoul')).toBe('2026-09-14');
+  });
+});
+
+describe('다음 수업 시작까지 남은 시간', () => {
+  // 2026-09-14 is a Monday.
+  const timetable = [{ weekday: 1, startTime: '10:00' }, { weekday: 3, startTime: '09:00' }];
+  it('오늘 남은 수업이 있으면 그 시작 시각까지', () => {
+    expect(msUntilNextClassStart(timetable, 'Asia/Seoul', new Date('2026-09-14T09:59:30+09:00'))).toBe(30_000);
+  });
+  it('오늘 수업이 끝났으면 다음 수업 요일까지', () => {
+    expect(msUntilNextClassStart(timetable, 'Asia/Seoul', new Date('2026-09-14T10:00:00+09:00'))).toBe((47 * 60) * 60_000);
+  });
+  it('한 주를 넘기면 다음 주 같은 요일', () => {
+    expect(msUntilNextClassStart([{ weekday: 1, startTime: '10:00' }], 'Asia/Seoul', new Date('2026-09-14T11:00:00+09:00'))).toBe((7 * 24 - 1) * 3_600_000);
+  });
+  it('시간표가 없으면 null', () => {
+    expect(msUntilNextClassStart([], 'Asia/Seoul')).toBeNull();
   });
 });
