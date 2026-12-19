@@ -76,7 +76,7 @@ export function TimetableManage() {
   const active = courses.data?.filter(c => c.schedules.length) || [];
   return <div className="detail-page tt-page">
     <div className="detail-scroll tt-manage-scroll">
-      <DetailTopBar title="" onBack={back} />
+      <DetailTopBar title="시간표 관리" onBack={back} />
       <header className="import-heading tt-heading">
         <h1>시간표 관리</h1>
         <p>등록된 시간표를 기준으로 수업 자료를 자동 분류해요.</p>
@@ -165,7 +165,7 @@ export function TimetableUpload() {
 
   if (result) return <div key="confirm" className="detail-page tt-page tt-import">
     <div className="detail-scroll tt-confirm-scroll">
-      <DetailTopBar title="" onBack={() => { if (action.busy) return; setResult(null); action.setError(''); }} />
+      <DetailTopBar title="시간표 확인" onBack={() => { if (action.busy) return; setResult(null); action.setError(''); }} />
       <TimetableReview result={result} />
     </div>
     <div className="detail-footer tt-footer">
@@ -178,7 +178,7 @@ export function TimetableUpload() {
 
   return <div key="upload" className="detail-page tt-page tt-import">
     <div className="detail-scroll tt-upload-scroll">
-      <DetailTopBar title="" onBack={back} />
+      <DetailTopBar title="시간표 등록" onBack={back} />
       <header className="import-heading tt-heading">
         <h1>시간표 등록</h1>
         <p>에브리타임 시간표를 캡처해서 올려 주세요.</p>

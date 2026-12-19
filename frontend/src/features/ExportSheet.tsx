@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../lib/app-context';
 import { SheetPortal } from '../components/SheetPortal';
 import { useSheetScroll } from '../lib/sheetScroll';
+import { clampSheetHeight, sheetShouldExpand } from '../lib/sheetGesture';
 import { useAction } from '../lib/hooks';
 import { STALE_SUMMARY, copyText, downloadText, exportFileName, exportReadiness, formatExport, missingNotice, type ExportOptions } from '../lib/export';
 import type { ExportMethod, MaterialType, Purpose, WeekDetail } from '../lib/types';
@@ -29,6 +30,58 @@ export function ExportSheet({ detail, initial, close }: { detail: WeekDetail; in
   const action = useAction();
   const preview = useRef<HTMLTextAreaElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  const [dragging, setDragging] = useState(false);
+  const expanded = useRef(false);
+  const suppressClick = useRef(false);
+  const drag = useRef<{ pointer: number; startY: number; startHeight: number; lastY: number; lastTime: number; velocity: number; moved: boolean } | null>(null);
+  function bounds() {
+    const parent = sheet.current?.parentElement;
+    if (!parent) return { min: 0, max: 0 };
+    const style = getComputedStyle(parent);
+    const max = Math.max(0, parent.clientHeight - parseFloat(style.paddingTop || '0') - parseFloat(style.paddingBottom || '0'));
+    const shortDevice = parent.closest('[data-display="device"]') && window.innerHeight <= 520;
+    return { min: Math.max(0, max - (shortDevice ? 16 : 158)), max };
+  }
+  function snap(open: boolean) { expanded.current = open; const b = bounds(); setHeight(open ? b.max : b.min); }
+  function pointerDown(e: PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return;
+    suppressClick.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { pointer: e.pointerId, startY: e.clientY, startHeight: sheet.current?.getBoundingClientRect().height || bounds().min, lastY: e.clientY, lastTime: e.timeStamp, velocity: 0, moved: false };
+    setDragging(true);
+  }
+  function pointerMove(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current; if (!d || d.pointer !== e.pointerId) return;
+    const delta = d.startY - e.clientY; const b = bounds();
+    d.moved ||= Math.abs(delta) > 5;
+    const dt = e.timeStamp - d.lastTime;
+    if (dt > 0) d.velocity = (d.lastY - e.clientY) / dt;
+    d.lastY = e.clientY; d.lastTime = e.timeStamp;
+    setHeight(clampSheetHeight(d.startHeight + delta, b.min, b.max));
+  }
+  function pointerEnd(e: PointerEvent<HTMLButtonElement>, cancelled = false) {
+    const d = drag.current; if (!d || d.pointer !== e.pointerId) return;
+    drag.current = null; setDragging(false);
+    if (cancelled) { suppressClick.current = false; snap(expanded.current); return; }
+    if (!d.moved) { setHeight(expanded.current ? bounds().max : undefined); return; }
+    suppressClick.current = true;
+    setTimeout(() => { suppressClick.current = false; }, 0);
+    const b = bounds(); const current = clampSheetHeight(d.startHeight + d.startY - e.clientY, b.min, b.max);
+    const velocity = e.timeStamp - d.lastTime < 100 ? d.velocity : 0;
+    snap(sheetShouldExpand(current, b.min, b.max, velocity));
+  }
+  useEffect(() => {
+    const resize = () => { if (!drag.current) { if (expanded.current) snap(true); else setHeight(undefined); } };
+    window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => {
+    const frame = sheet.current?.closest('.app-frame');
+    const elements = [document.documentElement, document.body, ...Array.from(frame?.querySelectorAll<HTMLElement>('.screen, .detail-scroll') || [])];
+    const previous = elements.map(el => ({ el: el as HTMLElement, overflow: (el as HTMLElement).style.overflow }));
+    previous.forEach(({ el }) => { el.style.overflow = 'hidden'; });
+    return () => previous.forEach(({ el, overflow }) => { el.style.overflow = overflow; });
+  }, []);
   const content = formatExport(detail, options, semester?.timezone);
   const readiness = exportReadiness(detail, options.material);
   const notice = !readiness.ready ? '' : readiness.stale ? STALE_SUMMARY : readiness.missing ? missingNotice(readiness.missing) : '';
@@ -61,8 +114,11 @@ export function ExportSheet({ detail, initial, close }: { detail: WeekDetail; in
   }
 
   return <SheetPortal><div className="course-sheet-backdrop" onClick={e => { if (e.target === e.currentTarget) close(); }}>
-    <div ref={sheet} className="course-sheet export-sheet" role="dialog" aria-modal="true" aria-labelledby="export-sheet-title" tabIndex={-1}>
-      <button type="button" className="course-sheet-handle export-sheet-handle" aria-label="닫기" onClick={close} />
+    <div ref={sheet} className={`course-sheet export-sheet export-sheet--draggable${dragging ? ' is-dragging' : ''}`} style={{ height }} role="dialog" aria-modal="true" aria-labelledby="export-sheet-title" tabIndex={-1}>
+      <button type="button" className="course-sheet-handle export-sheet-handle" aria-label="닫기 (위아래로 끌어 크기 조절)"
+        onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={e => pointerEnd(e)} onPointerCancel={e => pointerEnd(e, true)}
+        onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } close(); }}
+        onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); snap(e.key === 'ArrowUp'); } }} />
       <div ref={body.ref} className={`export-sheet-body ${body.className}`} onScroll={body.onScroll}>
         <h2 id="export-sheet-title">학습 자료 내보내기</h2>
         <p className="export-sheet-sub">{detail.courseName} {detail.weekNumber}주차</p>
